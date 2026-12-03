@@ -257,7 +257,9 @@ def create_user(body: CreateUserIn, user: Dict[str, Any] = Depends(require("admi
 
 @app.get("/")
 def index() -> FileResponse:
-    return FileResponse(os.path.join(core.BASE, "web", "index.html"))
+    # 禁止缓存：前端改动后刷新即可生效，避免旧 JS 残留导致“按钮没反应”
+    return FileResponse(os.path.join(core.BASE, "web", "index.html"),
+                        headers={"Cache-Control": "no-store, must-revalidate"})
 
 
 @app.exception_handler(Exception)
