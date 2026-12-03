@@ -24,7 +24,7 @@ if "--base" in sys.argv:
 PASS, FAIL = [], []
 
 
-def request(method, path, token=None, body=None):
+def request(method, path, token=None, body=None, timeout=30):
     data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(BASE + path, data=data, method=method)
     req.add_header("Accept", "application/json")
@@ -33,7 +33,7 @@ def request(method, path, token=None, body=None):
     if token:
         req.add_header("Authorization", "Bearer " + token)
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8")
             return resp.status, (json.loads(raw) if raw else None)
     except urllib.error.HTTPError as exc:
@@ -162,6 +162,21 @@ def main():
     check("图谱统计可用", status == 200 and stats.get("nodes", 0) > 20, str(stats))
     status, wiki = request("GET", "/wiki", t_teacher)
     check("Wiki 页面可列", status == 200 and wiki.get("count", 0) > 10, str(status))
+
+    print("[15] Agent 工作流：工具调用与轨迹")
+    status, run = request("POST", "/agent/run", t_teacher, {
+        "student": "S-900", "course": "机电一体化·设备维护", "task": "设备点检与交接",
+        "observations": ["点检表漏填润滑项", "交接班记录未签名"],
+    }, timeout=240)
+    check("Agent 返回 200", status == 200, str(run)[:160])
+    check("至少 2 步", (run or {}).get("steps", 0) >= 2, str((run or {}).get("steps")))
+    check("调用了工具", bool((run or {}).get("tools_used")), str((run or {}).get("tools_used")))
+    trace = (run or {}).get("trace") or []
+    check("轨迹完整（每步有时长与结果）", all("ms" in t and "result" in t for t in trace), str(len(trace)))
+    check("工具调用无错误", all("error" not in t["result"] for t in trace), str([t["result"].get("error") for t in trace]))
+    check("产出建议", bool((run or {}).get("advice", {}).get("suggestions")), str((run or {}).get("advice", {}).get("status")))
+    status, resp = request("POST", "/agent/run", t_student, {"student": "S-001", "observations": ["x"]})
+    check("学生禁止调用 Agent（403）", status == 403, str(status))
 
     total = len(PASS) + len(FAIL)
     print(f"\n{'='*52}\n通过 {len(PASS)}/{total}")
