@@ -138,6 +138,7 @@ education/
 | [`docs/交付说明.md`](docs/交付说明.md) | **建议先读这个**：交付物对照、三个答辩判断、证据与局限 |
 | [`docs/选题对齐说明.md`](docs/选题对齐说明.md) | 选题四要素映射、与北辰案例对照、为何选实习场景 |
 | [`docs/架构设计.md`](docs/架构设计.md) | 五层架构图、数据模型、Agent 流程、23 个接口清单 |
+| [`docs/框架选型说明.md`](docs/框架选型说明.md) | 为什么不引 LangChain/LangGraph：复杂度对照与换用触发条件 |
 | [`docs/部署手册.md`](docs/部署手册.md) | 三种启动方式、健康检查、故障排查、5 分钟演示脚本 |
 | [`docs/部署-公网.md`](docs/部署-公网.md) | 阿里云 / Render / 临时隧道三条路，哪种能算交付 |
 | [`docs/Agent调用记录.md`](docs/Agent调用记录.md) | 真实调用留档：mode=llm、4 步 trace、耗时与复现命令 |
