@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from . import advice as advice_mod
+from . import agent as agent_mod
 from . import core, kb
 
 app = FastAPI(title="学习支持与辅导协作 MVP", version=core.CONFIG["service"]["version"])
@@ -133,6 +134,11 @@ def wiki(user: Dict[str, Any] = Depends(require("graph:read"))) -> Dict[str, Any
 @app.post("/advice")
 def create_advice(body: AdviceIn, user: Dict[str, Any] = Depends(require("advice:draft"))) -> Dict[str, Any]:
     return advice_mod.draft(user["user"], body.model_dump())
+
+
+@app.post("/agent/run")
+def agent_run(body: AdviceIn, user: Dict[str, Any] = Depends(require("advice:draft"))) -> Dict[str, Any]:
+    return agent_mod.run(user["user"], body.model_dump())
 
 
 @app.get("/advice")
