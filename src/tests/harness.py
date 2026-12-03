@@ -34,8 +34,13 @@ def request(method, path, token=None, body=None, timeout=30):
         req.add_header("Authorization", "Bearer " + token)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            raw = resp.read().decode("utf-8")
-            return resp.status, (json.loads(raw) if raw else None)
+            raw = resp.read().decode("utf-8-sig")
+            if not raw:
+                return resp.status, None
+            try:
+                return resp.status, json.loads(raw)
+            except json.JSONDecodeError:
+                return resp.status, raw
     except urllib.error.HTTPError as exc:
         raw = exc.read().decode("utf-8")
         try:
@@ -177,6 +182,14 @@ def main():
     check("产出建议", bool((run or {}).get("advice", {}).get("suggestions")), str((run or {}).get("advice", {}).get("status")))
     status, resp = request("POST", "/agent/run", t_student, {"student": "S-001", "observations": ["x"]})
     check("学生禁止调用 Agent（403）", status == 403, str(status))
+
+    print("[16] 导出：建议清单 CSV")
+    status, csv_text = request("GET", "/export/advice.csv", t_reviewer, timeout=60)
+    check("导出 200", status == 200, str(status))
+    body = csv_text if isinstance(csv_text, str) else ""
+    check("CSV 含表头", "状态" in body or "ID" in body, body[:60])
+    status, resp = request("GET", "/export/advice.csv", t_teacher)
+    check("教师无导出权限（403）", status == 403, str(status))
 
     total = len(PASS) + len(FAIL)
     print(f"\n{'='*52}\n通过 {len(PASS)}/{total}")
