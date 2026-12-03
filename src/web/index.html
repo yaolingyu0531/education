@@ -167,6 +167,17 @@ async function api(path, opts = {}) {
   return data;
 }
 
+// file:// 下打开时给出明确提示，并阻止无效的登录尝试
+const IS_FILE = location.protocol === 'file:';
+if (IS_FILE) {
+  const b = document.createElement('div');
+  b.id = 'fileBanner';
+  b.style.cssText = 'position:fixed;inset:0 0 auto 0;z-index:99;background:#8a4a2a;color:#fff;padding:12px 18px;font-size:14px;line-height:1.6';
+  b.innerHTML = '当前是以 <code>file://</code> 直接打开的页面，浏览器会拒绝请求后端接口，所以登录必然失败。<br>' +
+    '请先启动服务，再访问 <a style="color:#fff;text-decoration:underline" href="http://127.0.0.1:8010/">http://127.0.0.1:8010/</a>。';
+  document.body.appendChild(b);
+}
+
 function show(view) {
   $('#loginView').style.display = view === 'login' ? 'block' : 'none';
   $('#app').style.display = view === 'app' ? 'block' : 'none';
@@ -187,11 +198,20 @@ async function loadMe() {
 
 $('#loginBtn').onclick = async () => {
   $('#loginErr').textContent = '';
+  if (IS_FILE) {
+    $('#loginErr').textContent = '请通过 http://127.0.0.1:8010/ 访问本页面，直接打开文件无法调用后端。';
+    return;
+  }
   try {
     const r = await api('/auth/login', { method: 'POST', body: JSON.stringify({ username: $('#u').value, password: $('#p').value }) });
     TOKEN = r.token; localStorage.setItem('token', TOKEN);
     await loadMe(); show('app'); refreshAll();
-  } catch (e) { $('#loginErr').textContent = '登录失败：' + e.message; }
+  } catch (e) {
+    const msg = (e instanceof TypeError || /Failed to fetch|NetworkError/i.test(e.message))
+      ? '无法连接后端（服务未启动，或页面不是从 http://127.0.0.1:8010/ 打开的）'
+      : e.message;
+    $('#loginErr').textContent = '登录失败：' + msg;
+  }
 };
 $('#logout').onclick = () => { TOKEN = ''; localStorage.removeItem('token'); ME = null; show('login'); };
 
