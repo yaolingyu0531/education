@@ -451,5 +451,15 @@ function doSearchByDefault() { $('#q').value = '换岗 反馈 发错 旧导师';
   } else { show('login'); }
 })();
 </script>
+<script>
+// 全局错误钩子：任何脚本异常都显示出来，避免“点了没反应”
+window.onerror = function (msg, src, line, col) {
+  var b = document.getElementById('errBanner') || document.createElement('div');
+  b.id = 'errBanner';
+  b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99;background:#a33f3f;color:#fff;padding:10px 16px;font-size:13px;font-family:monospace';
+  b.textContent = '页面脚本出错：' + msg + ' (' + line + ':' + col + ')，请按 Ctrl+F5 强制刷新';
+  document.body.appendChild(b);
+};
+</script>
 </body>
 </html>
