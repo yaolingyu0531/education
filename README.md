@@ -24,9 +24,9 @@
 
 | 项 | 数值 |
 | --- | --- |
-| 代码文件 | 16 个（`src/app` 4 个模块 + 前端 + 脚本 + 测试） |
-| 代码行数 | 1,384 行（Python 1,034 ＋ 前端 350） |
-| 端到端测试 | 14 组 / 30 条断言，全部通过 |
+| 代码文件 | 17 个（`src/app` 5 个模块含 Agent + 前端 + 脚本 + 测试） |
+| 代码行数 | 1,664 行（Python 1,314 ＋ 前端 350） |
+| 端到端测试 | 15 组 / 37 条断言，全部通过 |
 | 技术栈 | FastAPI + uvicorn ＋ BM25 检索 ＋ 知识图谱 ＋ 分层权限 ＋ 审计链 |
 
 ```bash
@@ -37,6 +37,22 @@ cd src
 演示账号：`teacher/teacher123`（起草）、`reviewer/review123`（确认，本人不可签自己）、
 `admin/admin123`（管理）、`student/student123`（只读）。
 测试报告见 [`docs/测试工具使用报告.md`](docs/测试工具使用报告.md)。
+
+## 架构与 Agent 工作流
+
+| 层 | 文件 | 职责 |
+| --- | --- | --- |
+| 接口层 | `src/app/main.py` | 22 个路由 + 鉴权依赖 |
+| 门禁层 | `src/app/core.py` | 令牌、RBAC、事件、哈希链审计 |
+| 业务层 | `src/app/advice.py`、`src/app/agent.py` | 建议生成、红线校验、工具编排 |
+| 知识层 | `src/app/kb.py` | BM25 检索 + 知识图谱 + Wiki |
+| 模型层 | `advice._llm_generate` | Ollama qwen3:4b，失败降级不静默 |
+
+Agent 工作流：**规划 → 调工具 → 观察 → 出结论**，最多 4 步，全程 `trace` 留痕。
+工具集：`search_docs`（检索）、`graph_neighbors`（图谱）、`check_redlines`（红线）。
+模型不可用时自动切确定性脚本计划，`mode` 字段如实标注 `llm` 或 `scripted`。
+
+详见 [`docs/架构设计.md`](docs/架构设计.md) 与 [`docs/部署手册.md`](docs/部署手册.md)。
 
 ## 一句话结论
 
