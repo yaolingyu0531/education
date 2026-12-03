@@ -170,6 +170,26 @@ def confirm_advice(aid: str, body: ConfirmIn,
         raise HTTPException(status_code=409, detail={"error": "invalid_state", "message": str(exc)})
 
 
+@app.get("/export/advice.csv")
+def export_advice(user: Dict[str, Any] = Depends(require("export"))):
+    """导出建议清单（CSV，UTF-8 BOM，Excel 可直接打开）。"""
+    import csv
+    import io
+    from fastapi.responses import Response
+
+    rows = advice_mod.export_rows()
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["ID", "学生", "课程", "任务", "状态", "置信度", "拦截原因", "确认人"])
+    for r in rows:
+        writer.writerow([r["id"], r["student"], r["course"], r["task"], r["status"],
+                         r["confidence"], r["blockers"], r["reviewer"]])
+    core.audit("export.advice", user["user"], user["role"], {"rows": len(rows)})
+    return Response(content=buf.getvalue().encode("utf-8-sig"),
+                    media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="advice.csv"'})
+
+
 @app.get("/audit")
 def read_audit(limit: int = 100,
                user: Dict[str, Any] = Depends(require("audit:read"))) -> Dict[str, Any]:
