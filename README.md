@@ -142,6 +142,7 @@ education/
 | [`docs/部署手册.md`](docs/部署手册.md) | 三种启动方式、健康检查、故障排查、5 分钟演示脚本 |
 | [`docs/部署-公网.md`](docs/部署-公网.md) | 阿里云 / Render / 临时隧道三条路，哪种能算交付 |
 | [`docs/Agent调用记录.md`](docs/Agent调用记录.md) | 真实调用留档：mode=llm、4 步 trace、耗时与复现命令 |
+| [`docs/f25015439童天瑜-ollama本地部署.docx`](docs/f25015439童天瑜-ollama本地部署.docx) | 课程作业：Ollama 本地部署报告（环境、安装、四张截图、问题排查） |
 | [`docs/测试工具使用报告.md`](docs/测试工具使用报告.md) | 自研 harness：16 组 40 条断言、覆盖矩阵、真实输出 |
 | [`PROMPT-智能体开发.md`](PROMPT-智能体开发.md) | 编码提示词：元规则、事实清单、技术栈、权限分层与红线 |
 | [`docs/discovery-report.md`](docs/discovery-report.md) | 业务需求发现：36 项调查覆盖 35 项，6 条候选需求 |
