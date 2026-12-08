@@ -168,6 +168,7 @@ education/
 | [`docs/开源协作-Issue与PR流程.md`](docs/开源协作-Issue与PR流程.md) | Fork / 分支 / Issue 查重 / PR 自查，含本项目实例 |
 | [`docs/截图/`](docs/截图/) | Issues / PR / 提交历史截图（文件名带类型） |
 | [`docs/自评与扣分修复.md`](docs/自评与扣分修复.md) | 按评分维度自检：6 处问题、修法与得分变化 |
+| [`docs/评审/吴宏远-lens-desk-评审意见.md`](docs/评审/吴宏远-lens-desk-评审意见.md) | 同学项目互评：实测记录、七维评分 89/100、问题清单 |
 | [`CHANGELOG.md`](CHANGELOG.md) | 按日期的关键变更 |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | 提交规范、测试要求、目录约定 |
 ## 现状流程图
