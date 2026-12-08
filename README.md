@@ -141,6 +141,9 @@ education/
 | [`docs/框架选型说明.md`](docs/框架选型说明.md) | 为什么不引 LangChain/LangGraph：复杂度对照与换用触发条件 |
 | [`docs/部署手册.md`](docs/部署手册.md) | 三种启动方式、健康检查、故障排查、5 分钟演示脚本 |
 | [`docs/部署-公网.md`](docs/部署-公网.md) | 阿里云 / Render / 临时隧道三条路，哪种能算交付 |
+| [`docs/部署-阿里云.md`](docs/部署-阿里云.md) | 阿里云三条路径（轻量服务器 / ECS / 函数计算）与需要准备的凭据 |
+| [`docs/部署与运维说明.md`](docs/部署与运维说明.md) | 日常启停、端口、日志与数据目录约定 |
+| [`docs/CI配置.md`](docs/CI配置.md) | GitHub Actions 配置模板（写 workflow 需令牌带 workflow 权限） |
 | [`docs/Agent调用记录.md`](docs/Agent调用记录.md) | 真实调用留档：mode=llm、4 步 trace、耗时与复现命令 |
 | [`docs/f25015439童天瑜-ollama本地部署.docx`](docs/f25015439童天瑜-ollama本地部署.docx) | 课程作业：Ollama 本地部署报告（环境、安装、四张截图、问题排查） |
 | [`docs/测试工具使用报告.md`](docs/测试工具使用报告.md) | 自研 harness：16 组 40 条断言、覆盖矩阵、真实输出 |
