@@ -39,7 +39,7 @@ cd D:\learning-support-mvp
 | 白板 | 实现 | 位置 |
 | --- | --- | --- |
 | ① FastAPI | 应用工厂 + 20 个路由，统一异常返回 | `app/main.py` |
-| ② Harness | 逐用例隔离的端到端断言（15 组 / 37 条），含篡改检测 | `tests/harness.py` |
+| ② Harness | 逐用例隔离的端到端断言（16 组 / 40 条），含篡改检测 | `tests/harness.py` |
 | ③ 知识库 RAG / 知识图谱 | BM25 检索（中文按字 + 二元组切分）＋ 63 节点知识图谱 + Wiki 页面 | `app/kb.py`、`scripts/build_index.py` |
 | ④ 权限：管理员 / 分层用户 | 角色-动作矩阵，**默认拒绝**、deny 优先、本人签核禁止 | `app/core.py`（`can` / `permissions_of`） |
 | ⑤ 本地部署 | `run.ps1` / `run.bat` / `Dockerfile`，默认 8010 端口 | 项目根目录 |
