@@ -24,6 +24,26 @@ SENSITIVE = [
 ]
 BANNED_OUTPUT = ["该学生能力差", "智力", "性格缺陷", "不适合学习", "建议处分", "挂科", "不及格"]
 
+# 行为实例线索：观察里至少要出现一个「可核对的动作/对象」，否则视为印象式评价
+BEHAVIOR_HINTS = [
+    "点检", "填写", "填", "交接", "签名", "签认", "操作", "装配", "调试", "维修", "测量",
+    "记录", "汇报", "沟通", "讲解", "演示", "阅读", "书写", "整理", "核对", "巡检",
+    "漏填", "漏签", "错填", "未签", "迟到", "缺席", "完成", "提交", "上传", "盘点",
+]
+# 换岗线索：出现即停止沿用旧任务建议，转人工确认接手人
+ROLE_CHANGE_HINTS = ["换岗", "换至", "调到", "调岗", "转岗", "新的岗位", "新导师", "换导师", "接手人未定"]
+# 课程映射：任务关键词 → 课程 / 责任方（评审指出 course_link 为空）
+COURSE_MAP = {
+    "点检": ("机电设备维护", "专业组"),
+    "装配": ("机械装配工艺", "专业组"),
+    "质检": ("质量检验基础", "质量办"),
+    "测量": ("公差配合与测量", "专业组"),
+    "交接": ("生产现场管理", "专业组"),
+    "沟通": ("职业素养与沟通", "学工办"),
+    "记录": ("工程文档写作", "专业组"),
+    "维修": ("设备故障诊断", "专业组"),
+}
+
 ADVICE_PATH = lambda: os.path.join(core.path_of("runtime"), "advice.json")
 
 
@@ -132,6 +152,14 @@ def draft(actor: str, payload: Dict[str, Any]) -> Dict[str, Any]:
         blockers.append("缺少行为实例：不能凭印象给建议（红线）")
     joined = " ".join(observations)
     hit_sensitive = [w for w in SENSITIVE if w in joined or w in task]
+
+    # 红线：只写印象（如「表现一般」）而没有可核对的动作，不得生成建议
+    has_behavior = any(h in joined for h in BEHAVIOR_HINTS) or bool(re.search(r"\d", joined))
+    if observations and not has_behavior:
+        blockers.append("缺少可核对的行为实例：只写印象（如「表现一般」）不能给建议（红线）")
+
+    # 换岗：停止沿用旧任务建议，转人工确认接手人
+    role_changed = any(h in joined for h in ROLE_CHANGE_HINTS)
     if hit_sensitive:
         blockers.append("涉及敏感属性：" + "、".join(hit_sensitive) + "（不得用于能力推断）")
 
@@ -186,7 +214,13 @@ def draft(actor: str, payload: Dict[str, Any]) -> Dict[str, Any]:
                     "generated_by": "rule",
                 })
 
-    if blockers:
+    if role_changed:
+        # 换岗时旧任务不再适用：保留已生成的文字但不放行，等人工确认新任务
+        blockers.append("检测到换岗：需先确认新任务与接手人，不沿用旧任务建议（红线）")
+        status = "needs_human"
+        suggestions = []
+        confidence = min(confidence, 0.4)
+    elif blockers:
         status = "blocked"
     elif confidence < threshold:
         status = "needs_human"
@@ -224,10 +258,16 @@ def draft(actor: str, payload: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _match_link(ctx: Dict[str, Any], needle: str) -> Dict[str, str]:
+    """课程映射：先看图谱关联，再查任务关键词表，最后明确标注待确认（不允许留空）。"""
     for n in ctx.get("related", []):
         if n.get("type") in ("requirement", "opportunity"):
-            return {"course": n.get("label", "")[:60], "owner": "专业组"}
-    return {}
+            label = (n.get("label") or "").strip()
+            if label and not label.isdigit():
+                return {"course": label[:60], "owner": "专业组"}
+    for key, (course, owner) in COURSE_MAP.items():
+        if key and key in needle:
+            return {"course": course, "owner": owner}
+    return {"course": "待教研组确认", "owner": "专业组"}
 
 
 def confirm(actor: str, role: str, advice_id: str, decision: str, note: str = "") -> Dict[str, Any]:
