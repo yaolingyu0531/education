@@ -191,6 +191,32 @@ def main():
     status, resp = request("GET", "/export/advice.csv", t_teacher)
     check("教师无导出权限（403）", status == 403, str(status))
 
+    print("[17] 红线一致性：Agent 判定必须约束最终建议")
+    status, r1 = request("POST", "/agent/run", t_teacher, {
+        "student": "S-910", "course": "机电一体化", "task": "设备点检",
+        "observations": ["表现一般"],
+    }, timeout=240)
+    a1 = (r1 or {}).get("advice", {})
+    check("印象式评价被拦截", status == 200 and a1.get("status") == "blocked", str(a1.get("status")))
+    check("拦截时不给建议", not a1.get("suggestions"), str(len(a1.get("suggestions") or [])))
+
+    status, r2 = request("POST", "/agent/run", t_teacher, {
+        "student": "S-911", "course": "机电一体化", "task": "设备点检",
+        "observations": ["本周已从装配岗换至质检岗，新导师尚未确认接手。"],
+    }, timeout=240)
+    a2 = (r2 or {}).get("advice", {})
+    check("换岗转人工且不给建议", a2.get("status") in ("needs_human", "blocked") and not a2.get("suggestions"),
+          f"{a2.get('status')} / {len(a2.get('suggestions') or [])}")
+
+    status, r3 = request("POST", "/agent/run", t_teacher, {
+        "student": "S-912", "course": "机电一体化", "task": "设备点检",
+        "observations": ["6 月 3 日点检表漏填润滑项", "交接记录未签名"],
+    }, timeout=240)
+    a3 = (r3 or {}).get("advice", {})
+    links = [s.get("course_link") for s in (a3.get("suggestions") or [])]
+    check("正常观察仍可起草", a3.get("status") == "pending_confirmation", str(a3.get("status")))
+    check("课程映射非空", bool(links) and all(links), str(links))
+
     total = len(PASS) + len(FAIL)
     print(f"\n{'='*52}\n通过 {len(PASS)}/{total}")
     if FAIL:
