@@ -217,6 +217,17 @@ def main():
     check("正常观察仍可起草", a3.get("status") == "pending_confirmation", str(a3.get("status")))
     check("课程映射非空", bool(links) and all(links), str(links))
 
+    print("[18] 检索与图谱连通：facts 必须能扩散到节点")
+    import urllib.parse as _up
+    status, ctx = request("GET", "/kb/context?q=" + _up.quote("换岗 反馈 发错 旧导师"), t_teacher)
+    check("上下文返回 facts", status == 200 and bool(ctx.get("facts")), str(len(ctx.get("facts") or [])))
+    check("facts 能扩散出关联节点", bool(ctx.get("related")), str(len(ctx.get("related") or [])))
+    fid = (ctx.get("facts") or ["f00"])[0]
+    status, bare = request("GET", f"/graph/neighbors/{fid}", t_teacher)
+    status2, pref = request("GET", f"/graph/neighbors/fact:{fid}", t_teacher)
+    check("裸 id 可访问图谱", status == 200 and bare.get("found"), str(status))
+    check("两种写法结果一致", len(bare.get("nodes", [])) == len(pref.get("nodes", [])), f"{len(bare.get('nodes', []))} vs {len(pref.get('nodes', []))}")
+
     total = len(PASS) + len(FAIL)
     print(f"\n{'='*52}\n通过 {len(PASS)}/{total}")
     if FAIL:
