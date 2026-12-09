@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import re
 import time
 import urllib.request
 from typing import Any, Dict, List, Optional
@@ -82,9 +83,11 @@ def _run_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
     if name == "check_redlines":
         text = str(args.get("text", ""))
         hit = [w for w in advice_mod.SENSITIVE if w in text]
-        has_example = len(text.strip()) >= 10
+        has_example = any(h in text for h in advice_mod.BEHAVIOR_HINTS) or bool(re.search(r"\d", text))
+        role_changed = any(h in text for h in advice_mod.ROLE_CHANGE_HINTS)
         return {"tool": name, "sensitive": hit, "has_behavior_example": has_example,
-                "blocked": bool(hit) or not has_example}
+                "role_changed": role_changed,
+                "blocked": bool(hit) or not has_example or role_changed}
     return {"tool": name, "error": "unknown_tool"}
 
 
@@ -192,6 +195,21 @@ def run(actor: str, payload: Dict[str, Any]) -> Dict[str, Any]:
 
     draft = advice_mod.draft(actor, {"student": payload.get("student", ""), "course": course,
                                      "task": task, "observations": observations})
+
+    # 红线优先：工具已经判定不能给建议时，不允许返回一条待确认建议（评审指出的矛盾）
+    role_changed = any(t["result"].get("role_changed") for t in trace)
+    if blocked and role_changed:
+        # 换岗不是"不能给建议"，而是"旧任务不再适用"：转人工确认新任务，且不给建议
+        draft["status"] = "needs_human"
+        draft["suggestions"] = []
+        draft.setdefault("blockers", []).append("Agent 红线：检测到换岗，需人工确认新岗位任务与接手人后再生成建议")
+        draft["confidence"] = min(float(draft.get("confidence", 0)), 0.35)
+    elif blocked:
+        draft["status"] = "blocked"
+        draft["suggestions"] = []
+        if "红线" not in " ".join(draft.get("blockers", [])):
+            draft.setdefault("blockers", []).append("Agent 红线：缺少可核对的行为实例或涉及敏感属性，停止自动建议")
+        draft["confidence"] = min(float(draft.get("confidence", 0)), 0.3)
 
     result = {
         "mode": mode,
