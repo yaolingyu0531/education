@@ -84,10 +84,20 @@ class Graph:
         return {"nodes": len(self.nodes), "edges": len(self.edges), "types": dict(types),
                 "version": self.data.get("version"), "generated_at": self.data.get("generated_at")}
 
+    def resolve(self, nid: str) -> str:
+        """把 f11 / fact:f11 两种写法统一成图谱里的真实 id。"""
+        if nid in self.nodes:
+            return nid
+        for prefix in ("fact:", "role:", "req:", "metric:", "decision:"):
+            if f"{prefix}{nid}" in self.nodes:
+                return f"{prefix}{nid}"
+        return nid
+
     def node(self, nid: str) -> Optional[Dict[str, Any]]:
-        return self.nodes.get(nid)
+        return self.nodes.get(self.resolve(nid))
 
     def neighbors(self, nid: str, depth: int = 1) -> Dict[str, Any]:
+        nid = self.resolve(nid)
         if nid not in self.nodes:
             return {"id": nid, "found": False, "nodes": [], "edges": []}
         seen = {nid}
@@ -179,7 +189,7 @@ def retrieve_context(query: str, k: int = 4) -> Dict[str, Any]:
         fact_ids.extend(c.get("facts", []))
     seen, neighbors = set(), []
     for fid in fact_ids[:6]:
-        nb = graph.neighbors(fid, depth=1)
+        nb = graph.neighbors(fid, depth=1)   # neighbors 内部会把 f11 归一化为 fact:f11
         for n in nb.get("nodes", []):
             if n["id"] not in seen and n["id"] != fid:
                 seen.add(n["id"])
