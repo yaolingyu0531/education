@@ -145,6 +145,12 @@ def kb_search(q: str = Query(..., min_length=1), k: int = 6,
     return {"query": q, "hits": hits}
 
 
+@app.get("/kb/docs")
+def kb_docs(scope: str = Query("core", pattern="^(core|course|reference)$"),
+            user: Dict[str, Any] = Depends(require("kb:search"))) -> Dict[str, Any]:
+    return kb.docs(scope)
+
+
 @app.get("/kb/context")
 def kb_context(q: str, user: Dict[str, Any] = Depends(require("kb:search"))) -> Dict[str, Any]:
     return kb.retrieve_context(q)
