@@ -190,7 +190,7 @@
         <div id="graphStats" class="kv"></div>
         <div class="hint">输入编号，看它跟谁有关系。</div>
         <div class="row" style="margin-top:12px">
-          <div><label>节点 id</label><input id="nodeId" placeholder="例如 f11"></div>
+          <div><label>编号</label><input id="nodeId" placeholder="例如 f11"></div>
           <div style="align-self:end"><button class="btn" id="nodeBtn">查邻居</button></div>
         </div>
       </div>
@@ -449,9 +449,9 @@ async function loadGraphStats() {
   try {
     const g = await api('/graph/stats');
     $('#graphStats').innerHTML = `
-      <div>节点数</div><div>${g.nodes}</div>
-      <div>边数</div><div>${g.edges}</div>
-      <div>类型分布</div><div>${Object.entries(g.types || {}).map(([k,v]) => k + ' ' + v).join(' · ')}</div>`;
+      <div>条目数</div><div>${g.nodes}</div>
+      <div>关系数</div><div>${g.edges}</div>
+      <div>分类统计</div><div>${Object.entries(g.types || {}).map(([k,v]) => k + ' ' + v).join(' · ')}</div>`;
   } catch (e) { $('#graphStats').innerHTML = '<div>加载失败</div><div>' + esc(e.message) + '</div>'; }
 }
 
@@ -463,7 +463,7 @@ async function loadNeighbors() {
     const r = await api('/graph/neighbors/' + encodeURIComponent(nid));
     if (!r.found) { $('#graphOut').innerHTML = '<div class="card"><div class="empty">未找到节点：' + esc(nid) + '（可试 f11 或 fact:f11）</div></div>'; return; }
     const rows = (r.nodes || []).map(n => `<tr><td><code>${esc(n.id)}</code></td><td>${esc(n.type || '')}</td><td>${esc((n.label || '').slice(0, 70))}</td></tr>`).join('');
-    $('#graphOut').innerHTML = `<div class="card"><h3>${esc(r.id)} 的一跳邻居（${(r.nodes || []).length}）</h3>
+    $('#graphOut').innerHTML = `<div class="card"><h3>${esc(r.id)} 的相关条目（${(r.nodes || []).length}）</h3>
       <table><thead><tr><th>节点</th><th>类型</th><th>说明</th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="empty">无邻居</td></tr>'}</tbody></table></div>`;
   } catch (e) {
     $('#graphOut').innerHTML = '<div class="card"><div class="err">' + esc(e.message) + '</div></div>';
@@ -599,7 +599,7 @@ async function loadWiki() {
     const [stats, wiki] = await Promise.all([api('/graph/stats'), api('/wiki')]);
     $('#graphStats').innerHTML = `
       <div>节点 / 边</div><div>${stats.nodes} / ${stats.edges}</div>
-      <div>类型分布</div><div>${Object.entries(stats.types).map(([k, v]) => `<span class="pill info">${k} ${v}</span>`).join('')}</div>
+      <div>分类统计</div><div>${Object.entries(stats.types).map(([k, v]) => `<span class="pill info">${k} ${v}</span>`).join('')}</div>
       <div>版本</div><div>${esc(stats.version || '-')} · ${esc(stats.generated_at || '')}</div>`;
     $('#wikiTable tbody').innerHTML = wiki.pages.map(p => `
       <tr onclick="showNode('${p.id}')" style="cursor:pointer">
@@ -619,12 +619,12 @@ async function showNode(id) {
       <div class="card">
         <h3>${esc(node.label || id)}</h3>
         <div class="kv">
-          <div>节点 ID</div><div><code>${esc(id)}</code></div>
+          <div>编号</div><div><code>${esc(id)}</code></div>
           <div>类型</div><div>${esc(node.type || '')}</div>
           <div>摘要</div><div>${esc(node.summary || '—')}</div>
           <div>来源</div><div>${esc(node.source_ref || '—')}</div>
         </div>
-        <h3 style="margin-top:14px">一跳邻居</h3>
+        <h3 style="margin-top:14px">相关条目</h3>
         ${nb.edges.map(e => `<div style="font-size:13px;margin:4px 0">
           <code>${esc(e.relation)}</code> ${esc(e.source === id ? '→ ' + e.target : '← ' + e.source)}
         </div>`).join('') || '<div class="empty">无连接</div>'}
