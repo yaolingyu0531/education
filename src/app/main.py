@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from . import advice as advice_mod
 from . import agent as agent_mod
+from . import plans as plans_mod
 from . import tickets as tickets_mod
 from . import core, kb
 
@@ -84,6 +85,20 @@ def me(user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
     return {"username": user["user"], "role": user["role"], "name": meta.get("name", ""),
             "student_id": meta.get("student_id", ""),
             "permissions": core.permissions_of(user["role"])}
+
+
+class PlanIn(BaseModel):
+    student_id: str = Field(min_length=1, max_length=40)
+    course: str = Field(min_length=1, max_length=60)
+    goal: str = Field(min_length=1, max_length=120)
+    context: str = ""
+    weeks: int = 4
+
+
+class PlanUpdateIn(BaseModel):
+    note: str | None = None
+    goal: str | None = None
+    plan: list | None = None
 
 
 class TicketIn(BaseModel):
@@ -330,6 +345,50 @@ def ticket_ai_followup(tid: str, body: FollowupIn,
         raise HTTPException(status_code=403, detail={"error": "forbidden", "message": str(exc)})
     except ValueError as exc:
         raise HTTPException(status_code=400, detail={"error": "invalid_question", "message": str(exc)})
+
+
+@app.post("/plans")
+def plan_draft(body: PlanIn, user: Dict[str, Any] = Depends(require("plan:create"))) -> Dict[str, Any]:
+    try:
+        return plans_mod.draft(user["user"], body.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"error": "invalid_plan", "message": str(exc)})
+
+
+@app.get("/plans")
+def plan_list(limit: int = Query(20, ge=1, le=50), student_id: str = "",
+              user: Dict[str, Any] = Depends(require("plan:read"))) -> Dict[str, Any]:
+    meta = core.load_users().get(user["user"], {})
+    return plans_mod.list_for(user["user"], user["role"], student_id or meta.get("student_id", ""), limit)
+
+
+@app.get("/plans/{pid}")
+def plan_get(pid: str, user: Dict[str, Any] = Depends(require("plan:read"))) -> Dict[str, Any]:
+    try:
+        return plans_mod.get(pid, user["user"], user["role"])
+    except KeyError:
+        raise HTTPException(status_code=404, detail={"error": "not_found", "message": "方案不存在"})
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail={"error": "forbidden", "message": str(exc)})
+
+
+@app.post("/plans/{pid}")
+def plan_update(pid: str, body: PlanUpdateIn,
+                user: Dict[str, Any] = Depends(require("plan:create"))) -> Dict[str, Any]:
+    try:
+        return plans_mod.update(pid, user["user"], body.model_dump(exclude_none=True))
+    except KeyError:
+        raise HTTPException(status_code=404, detail={"error": "not_found", "message": "方案不存在"})
+
+
+@app.post("/plans/{pid}/publish")
+def plan_publish(pid: str, user: Dict[str, Any] = Depends(require("plan:publish"))) -> Dict[str, Any]:
+    try:
+        return plans_mod.publish(pid, user["user"])
+    except KeyError:
+        raise HTTPException(status_code=404, detail={"error": "not_found", "message": "方案不存在"})
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"error": "empty_plan", "message": str(exc)})
 
 
 @app.get("/audit")
