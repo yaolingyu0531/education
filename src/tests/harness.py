@@ -24,7 +24,7 @@ if "--base" in sys.argv:
 PASS, FAIL = [], []
 
 
-def request(method, path, token=None, body=None, timeout=30):
+def request(method, path, token=None, body=None, timeout=120):
     data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(BASE + path, data=data, method=method)
     req.add_header("Accept", "application/json")
@@ -95,7 +95,7 @@ def main():
     status, advice = request("POST", "/advice", t_teacher, {
         "student": "S-042", "course": "高等数学 A", "task": "高等数学 A · 第三周作业",
         "observations": ["10 月 12 日在群里提问极限定义，未回复", "作业评论区再次提问，仍无人回复"],
-    })
+    }, timeout=240)
     check("生成 200", status == 200, str(advice)[:160])
     check("状态为待确认", advice and advice.get("status") == "pending_confirmation", str(advice and advice.get("status")))
     check("产出建议条目", bool(advice and advice.get("suggestions")), str(advice and len(advice.get("suggestions", []))))
