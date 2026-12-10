@@ -286,6 +286,16 @@ def main():
           request("POST", f"/tickets/{tid2}/ai_followup", t_teacher,
                   {"question": "我替学生问"})[0] == 403, "")
 
+    print("[23] 求助记录检索：只返回学生提交过的求助")
+    st, found = request("GET", "/tickets/search?q=" + urllib.parse.quote("极限") + "&limit=5", t_teacher)
+    check("教师可搜求助记录", st == 200 and found.get("total", 0) >= 1, str(st))
+    check("结果是求助单而非文档", bool(found.get("items")) and "topic" in found["items"][0], "")
+    st_s, own = request("GET", "/tickets/search?q=" + urllib.parse.quote("极限"), t_student)
+    st_m, mine2 = request("GET", "/tickets?limit=100", t_student)
+    my_ids = {i["id"] for i in (mine2 or {}).get("items", [])}
+    check("学生只搜到自己的", st_s == 200 and {i["id"] for i in (own or {}).get("items", [])} <= my_ids,
+          f"{own.get('total')} 条 / 我的 {len(my_ids)} 条")
+
     total = len(PASS) + len(FAIL)
     print(f"\n{'='*52}\n通过 {len(PASS)}/{total}")
     if FAIL:
