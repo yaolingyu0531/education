@@ -118,6 +118,7 @@
     <nav>
       <button data-tab="student" data-roles="student">我的求助</button>
       <button data-tab="search" class="on">求助检索</button>
+      <button data-tab="reference">参考资料</button>
       <button data-tab="wiki">Wiki</button>
       <button data-tab="graph">知识图谱</button>
       <button data-tab="advice">辅导建议</button>
@@ -129,7 +130,7 @@
     <section class="panel" id="panel-student">
       <div class="card">
         <h3>我的求助</h3>
-        <div class="hint">这里只显示你自己的求助记录，以及助教当前的跟进状态。</div>
+        <div class="hint">只显示你的求助与跟进状态。</div>
         <table id="myTable">
           <thead><tr><th>课程</th><th>学习环节</th><th>状态</th><th>跟进</th></tr></thead>
           <tbody></tbody>
@@ -143,16 +144,26 @@
         <h3>检索业务文档</h3>
         <input id="q" placeholder="例如：连续求助 漏接 / 换助教 交接 / 退课 基线">
         <div style="margin-top:10px"><button class="btn" id="searchBtn">检索</button></div>
-        <div class="hint">检索课程材料与访谈记录，命中给出原文出处（文件名 · 章节）与证据编号。</div>
+        <div class="hint">返回原文出处与证据编号。</div>
       </div>
       <div id="searchOut"></div>
+    </section>
+
+    <section class="panel" id="panel-reference">
+      <div class="card">
+        <h3>参考资料</h3>
+        <input id="rq" placeholder="检索访谈原文、培训记录、技术方案">
+        <div style="margin-top:10px"><button class="btn" id="refSearchBtn">检索</button></div>
+        <div class="hint">这里放长篇材料：调研访谈、FDE 训练记录、技术方案。结论以「求助检索」里的案例材料为准。</div>
+      </div>
+      <div id="refOut"></div>
     </section>
 
     <section class="panel" id="panel-wiki">
       <div class="card">
         <h3>知识图谱</h3>
         <div id="graphStats" class="kv"></div>
-        <div class="hint">Wiki 页面由图谱节点生成：角色 / 访谈事实 / 需求假设 / 度量 / 决策点。点一行看它的一跳邻居。</div>
+        <div class="hint">按类型浏览；点一行看连接。</div>
       </div>
       <div class="card">
         <table id="wikiTable"><thead><tr><th>类型</th><th>条目</th><th>摘要</th><th>连接</th></tr></thead><tbody></tbody></table>
@@ -164,7 +175,7 @@
       <div class="card">
         <h3>知识图谱</h3>
         <div id="graphStats" class="kv"></div>
-        <div class="hint">节点类型：角色 / 访谈事实 / 需求 / 度量 / 决策点。输入节点 id 可看它的一跳邻居。</div>
+        <div class="hint">输入节点 id 查一跳邻居。</div>
         <div class="row" style="margin-top:12px">
           <div><label>节点 id</label><input id="nodeId" placeholder="f11 或 fact:f11"></div>
           <div style="align-self:end"><button class="btn" id="nodeBtn">查邻居</button></div>
@@ -206,7 +217,7 @@
         <label>行为实例（一行一条）</label>
         <textarea id="gObs">10 月 12 日在群里提问极限定义，未回复
 10 月 18 日私信助教，未提交第三次作业</textarea>
-        <div class="hint">模型可用时由模型决定调用哪个工具；不可用时走脚本计划，mode 字段会如实标注。</div>
+        <div class="hint">模型决定工具；不可用时走脚本计划。</div>
         <div style="margin-top:12px"><button class="btn" id="agentBtn">运行 Agent</button></div>
       </div>
       <div id="agentOut"></div>
@@ -217,7 +228,7 @@
         <h3>审计链</h3>
         <button class="btn" id="verifyBtn">校验完整性</button>
         <span id="verifyOut" style="margin-left:12px"></span>
-        <div class="hint">每条记录都带前一条的哈希；改动任何一条，校验即失败。</div>
+        <div class="hint">改动任意一条，校验即失败。</div>
       </div>
       <div class="card"><table id="auditTable"><thead><tr><th>时间</th><th>动作</th><th>操作者</th><th>摘要</th></tr></thead><tbody></tbody></table></div>
     </section>
@@ -229,6 +240,7 @@
           <thead><tr><th style="width:130px">功能</th><th>怎么用</th></tr></thead>
           <tbody>
             <tr><td>求助检索</td><td>输入关键词（如「连续求助 漏接」），结果显示原文出处与证据编号。</td></tr>
+            <tr><td>参考资料</td><td>长篇材料（访谈原文、训练记录、技术方案）。结论以「求助检索」里的案例材料为准。</td></tr>
             <tr><td>Wiki</td><td>按类型浏览角色、事实、需求、度量；点一行看它的连接关系。</td></tr>
             <tr><td>知识图谱</td><td>输入节点 id（<code>f11</code> 或 <code>fact:f11</code>），查看一跳邻居与关系类型。</td></tr>
             <tr><td>辅导建议</td><td>填学生、课程、学习环节与求助记录 → 生成建议。只写印象（如「学习态度不好」）会被拦截；建议需教学负责人确认后才生效。</td></tr>
@@ -293,10 +305,10 @@ function applyRole(me) {
   const role = (ME && ME.role) || 'student';
   const allowed = {
     student: ['student', 'search', 'help'],
-    teacher: ['search', 'wiki', 'graph', 'advice', 'agent', 'help'],
+    teacher: ['search', 'reference', 'wiki', 'graph', 'advice', 'agent', 'help'],
     reviewer: ['advice', 'audit', 'help'],
-    coordinator: ['search', 'wiki', 'graph', 'advice', 'agent', 'audit', 'help'],
-    admin: ['student', 'search', 'wiki', 'graph', 'advice', 'agent', 'audit', 'help'],
+    coordinator: ['search', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit', 'help'],
+    admin: ['student', 'search', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit', 'help'],
   }[role] || ['search', 'help'];
 
   document.querySelectorAll('nav button[data-tab]').forEach(b => {
@@ -429,26 +441,34 @@ document.querySelectorAll('nav button').forEach(b => {
 });
 
 // ---------------- 检索
-$('#searchBtn').onclick = doSearch;
+$('#searchBtn').onclick = () => doSearch('core');
+$('#refSearchBtn').onclick = () => doSearch('reference');
+$('#rq').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch('reference'); });
 $('#nodeBtn').onclick = loadNeighbors;
 $('#nodeId').addEventListener('keydown', e => { if (e.key === 'Enter') loadNeighbors(); });
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
 
-async function doSearch() {
-  const q = $('#q').value.trim();
+async function doSearch(scope = 'core') {
+  const isRef = scope === 'reference';
+  const q = isRef ? $('#rq').value.trim() : $('#q').value.trim();
+  const out = isRef ? '#refOut' : '#searchOut';
   if (!q) return;
-  $('#searchOut').innerHTML = '<div class="card"><div class="empty">检索中…</div></div>';
+  $(out).innerHTML = '<div class="card"><div class="empty">检索中…</div></div>';
   try {
-    const r = await api('/kb/search?k=6&q=' + encodeURIComponent(q));
-    if (!r.hits.length) { $('#searchOut').innerHTML = '<div class="card"><div class="empty">没有命中，换个关键词试试。</div></div>'; return; }
-    $('#searchOut').innerHTML = r.hits.map(h => `
+    const r = await api('/kb/search?k=6&scope=' + scope + '&q=' + encodeURIComponent(q));
+    if (!r.hits.length) {
+      $(out).innerHTML = '<div class="card"><div class="empty">案例材料没有命中。' +
+        (isRef ? '换个关键词试试。' : '可到「参考资料」检索，或看使用说明里的关键词示例。') + '</div></div>';
+      return;
+    }
+    $(out).innerHTML = r.hits.map(h => `
       <div class="card hit">
         <span class="score">score ${h.score}</span>
         <b>${esc(h.heading || '(无小节)')}</b> <span class="hint">· ${esc(h.path)}${h.line ? ' : ' + h.line : ''}</span>
         ${(h.facts || []).length ? '<div style="margin-top:4px">' + h.facts.map(f => `<span class="pill info">education-${f}</span>`).join('') + '</div>' : ''}
         <div class="snippet">${esc((h.text || '').slice(0, 320))}</div>
       </div>`).join('');
-  } catch (e) { $('#searchOut').innerHTML = `<div class="card"><div class="err">检索失败：${esc(e.message)}</div></div>`; }
+  } catch (e) { $(out).innerHTML = `<div class="card"><div class="err">检索失败：${esc(e.message)}</div></div>`; }
 }
 
 // ---------------- Wiki
