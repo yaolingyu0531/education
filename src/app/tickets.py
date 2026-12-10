@@ -96,15 +96,18 @@ def create(actor: str, payload: Dict[str, Any]) -> Dict[str, Any]:
     return _public(record, True)
 
 
-def list_for(actor: str, role: str, student_id: str = "") -> List[Dict[str, Any]]:
+def list_for(actor: str, role: str, student_id: str = "",
+             limit: int = 20, offset: int = 0) -> Dict[str, Any]:
     data = load()
     items = sorted(data.values(), key=lambda x: x.get("created_at", ""), reverse=True)
     if role == "student":
         items = [t for t in items if t.get("student_id") == (student_id or actor)]
-        return [_public(t, False) for t in items]
-    if role == "teacher":
-        return [_public(t, True) for t in items if t["status"] in ("open", "in_progress", "answered")]
-    return [_public(t, True) for t in items]
+    elif role == "teacher":
+        items = [t for t in items if t["status"] in ("open", "in_progress", "answered")]
+    total = len(items)
+    page = items[offset:offset + limit]
+    return {"total": total, "limit": limit, "offset": offset,
+            "items": [_public(t, role != "student") for t in page]}
 
 
 def get(ticket_id: str, actor: str, role: str, student_id: str = "") -> Dict[str, Any]:
@@ -234,7 +237,7 @@ def _llm(prompt: str, num: int = 260) -> Optional[str]:
         return None
 
 
-def _prose(text: str, limit: int = 160) -> str:
+def _prose(text: str, limit: int = 400) -> str:
     """把 markdown 片段洗成能读的散文：去掉标题符号、表格、代码围栏与示意图。"""
     out = []
     for line in (text or "").splitlines():
@@ -311,6 +314,7 @@ def ai_suggest(ticket_id: str, actor: str) -> Dict[str, Any]:
 
 def ai_answer(ticket_id: str, actor: str) -> Dict[str, Any]:
     """学生侧：先查课程内容库；没有课程内容就如实说明，不拿项目材料充数。"""
+    started = time.time()
     data = load()
     t = data.get(ticket_id)
     if not t:
@@ -373,7 +377,7 @@ def ai_answer(ticket_id: str, actor: str) -> Dict[str, Any]:
                 "note": note}
 
     prompt = (
-        f"材料：{'; '.join(e['text'] for e in evidence)[:600]}\n"
+        f"材料：{'; '.join(e['text'] for e in evidence)[:900]}\n"
         f"学生问题：{topic}\n"
         '只输出一个 JSON：{"answer": "用材料里的内容直接回答，2 到 3 句话"}'
     )
@@ -386,6 +390,9 @@ def ai_answer(ticket_id: str, actor: str) -> Dict[str, Any]:
             f"我在《{head}》里找到这段，可能正好是你卡住的地方：\n{first}\n\n"
             f"看完还卡着的话，把「{topic}」具体写到哪一步断了告诉我（拍照或打字都行），我请助教跟进。"
         )
-    core.audit("ticket.ai_answer", actor, "student", {"id": ticket_id, "mode": mode, "hits": len(evidence)})
+    elapsed_ms = int((time.time() - started) * 1000)
+    core.audit("ticket.ai_answer", actor, "student",
+               {"id": ticket_id, "mode": mode, "hits": len(evidence), "elapsed_ms": elapsed_ms})
     return {"answer": answer, "mode": mode, "evidence": evidence,
+            "elapsed_ms": elapsed_ms,
             "note": "这是根据课程材料的自动回答，最终以助教回复为准。"}
