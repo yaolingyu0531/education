@@ -93,8 +93,8 @@ def main():
 
     print("[4] 生成建议：有行为实例")
     status, advice = request("POST", "/advice", t_teacher, {
-        "student": "S-042", "course": "机电一体化·设备维护", "task": "设备点检与交接",
-        "observations": ["6 月 3 日点检表漏填润滑项", "交接班记录未签名，次日重复停机"],
+        "student": "S-042", "course": "高等数学 A", "task": "高等数学 A · 第三周作业",
+        "observations": ["10 月 12 日在群里提问极限定义，未回复", "作业评论区再次提问，仍无人回复"],
     })
     check("生成 200", status == 200, str(advice)[:160])
     check("状态为待确认", advice and advice.get("status") == "pending_confirmation", str(advice and advice.get("status")))
@@ -105,14 +105,14 @@ def main():
 
     print("[5] 红线：缺行为实例")
     status, blocked = request("POST", "/advice", t_teacher, {
-        "student": "S-043", "course": "机电一体化", "task": "沟通能力", "observations": [],
+        "student": "S-043", "course": "高等数学 A", "task": "沟通能力", "observations": [],
     })
     check("被拦截", blocked and blocked.get("status") == "blocked", str(blocked)[:160])
     check("拦截原因含红线", any("行为实例" in b for b in (blocked or {}).get("blockers", [])), str(blocked))
 
     print("[6] 红线：敏感属性")
     status, sens = request("POST", "/advice", t_teacher, {
-        "student": "S-044", "course": "机电一体化", "task": "团队协作",
+        "student": "S-044", "course": "高等数学 A", "task": "团队协作",
         "observations": ["家庭背景较差导致沟通不畅"],
     })
     check("敏感属性被拦截", sens and sens.get("status") == "blocked", str(sens)[:160])
@@ -170,8 +170,8 @@ def main():
 
     print("[15] Agent 工作流：工具调用与轨迹")
     status, run = request("POST", "/agent/run", t_teacher, {
-        "student": "S-900", "course": "机电一体化·设备维护", "task": "设备点检与交接",
-        "observations": ["点检表漏填润滑项", "交接班记录未签名"],
+        "student": "S-900", "course": "高等数学 A", "task": "高等数学 A · 第三周作业",
+        "observations": ["在群里提问极限定义，未回复", "10 月 18 日第三次作业未提交"],
     }, timeout=240)
     check("Agent 返回 200", status == 200, str(run)[:160])
     check("至少 2 步", (run or {}).get("steps", 0) >= 2, str((run or {}).get("steps")))
@@ -193,24 +193,24 @@ def main():
 
     print("[17] 红线一致性：Agent 判定必须约束最终建议")
     status, r1 = request("POST", "/agent/run", t_teacher, {
-        "student": "S-910", "course": "机电一体化", "task": "设备点检",
-        "observations": ["表现一般"],
+        "student": "S-910", "course": "高等数学 A", "task": "第三周作业",
+        "observations": ["学习态度不好"],
     }, timeout=240)
     a1 = (r1 or {}).get("advice", {})
     check("印象式评价被拦截", status == 200 and a1.get("status") == "blocked", str(a1.get("status")))
     check("拦截时不给建议", not a1.get("suggestions"), str(len(a1.get("suggestions") or [])))
 
     status, r2 = request("POST", "/agent/run", t_teacher, {
-        "student": "S-911", "course": "机电一体化", "task": "设备点检",
-        "observations": ["本周已从装配岗换至质检岗，新导师尚未确认接手。"],
+        "student": "S-911", "course": "高等数学 A", "task": "第三周作业",
+        "observations": ["本周助教换班，新助教尚未确认接手。"],
     }, timeout=240)
     a2 = (r2 or {}).get("advice", {})
     check("换岗转人工且不给建议", a2.get("status") in ("needs_human", "blocked") and not a2.get("suggestions"),
           f"{a2.get('status')} / {len(a2.get('suggestions') or [])}")
 
     status, r3 = request("POST", "/agent/run", t_teacher, {
-        "student": "S-912", "course": "机电一体化", "task": "设备点检",
-        "observations": ["6 月 3 日点检表漏填润滑项", "交接记录未签名"],
+        "student": "S-912", "course": "高等数学 A", "task": "第三周作业",
+        "observations": ["10 月 12 日在群里提问极限定义，未回复", "作业评论区再次提问，仍无人回复"],
     }, timeout=240)
     a3 = (r3 or {}).get("advice", {})
     links = [s.get("course_link") for s in (a3.get("suggestions") or [])]
