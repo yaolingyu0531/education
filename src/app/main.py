@@ -93,6 +93,10 @@ class TicketIn(BaseModel):
     student_id: str = ""
 
 
+class FollowupIn(BaseModel):
+    question: str = Field(min_length=1, max_length=300)
+
+
 class TicketReplyIn(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
 
@@ -301,6 +305,19 @@ def ticket_ai_answer(tid: str, user: Dict[str, Any] = Depends(require("ticket:ai
         raise HTTPException(status_code=404, detail={"error": "not_found", "message": "求助单不存在"})
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail={"error": "forbidden", "message": str(exc)})
+
+
+@app.post("/tickets/{tid}/ai_followup")
+def ticket_ai_followup(tid: str, body: FollowupIn,
+                       user: Dict[str, Any] = Depends(require("ticket:ai"))) -> Dict[str, Any]:
+    try:
+        return tickets_mod.ai_followup(tid, user["user"], body.question)
+    except KeyError:
+        raise HTTPException(status_code=404, detail={"error": "not_found", "message": "求助单不存在"})
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail={"error": "forbidden", "message": str(exc)})
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"error": "invalid_question", "message": str(exc)})
 
 
 @app.get("/audit")
