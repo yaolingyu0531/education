@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import base64
 import os
 import secrets
 import threading
@@ -85,26 +86,78 @@ def save_users(users: Dict[str, Dict[str, Any]]) -> None:
         json.dump(users, fh, ensure_ascii=False, indent=2)
 
 
-# --------------------------------------------------------------------- 令牌
-SESSIONS: Dict[str, Dict[str, Any]] = {}
+# --------------------------------------------------------------------- 令牌（无状态签名）
+# 评审发现：原实现把会话放在进程内存 SESSIONS 里，单机可用，但部署到多实例/无状态平台后，
+# 登录请求与后续请求落在不同进程，令牌查不到 → 全部 401。
+# 改为 HMAC 签名令牌：任何实例用同一密钥即可独立校验，不依赖共享存储。
+
+_SECRET_CACHE: Optional[bytes] = None
+
+
+def _token_secret() -> bytes:
+    """密钥来源优先级：环境变量 → 运行时文件 → 由配置内容确定性派生。
+
+    第三种是给只读文件系统的平台兜底：同一份代码/配置算出的密钥相同，
+    多实例之间可以互相验签。生产环境应显式设置 LSM_TOKEN_SECRET。
+    """
+    global _SECRET_CACHE
+    if _SECRET_CACHE is not None:
+        return _SECRET_CACHE
+
+    env = os.environ.get("LSM_TOKEN_SECRET")
+    if env:
+        _SECRET_CACHE = hashlib.sha256(env.encode("utf-8")).digest()
+        return _SECRET_CACHE
+
+    path = os.path.join(path_of("runtime"), "token_secret.txt")
+    try:
+        if os.path.exists(path):
+            with open(path, "rb") as fh:
+                _SECRET_CACHE = fh.read()
+                return _SECRET_CACHE
+        value = secrets.token_hex(32)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(value)
+        _SECRET_CACHE = value.encode("utf-8")
+        return _SECRET_CACHE
+    except OSError:
+        payload = json.dumps(CONFIG, sort_keys=True, ensure_ascii=False).encode("utf-8")
+        _SECRET_CACHE = hashlib.sha256(payload + b"|lsm-token-v1").digest()
+        return _SECRET_CACHE
+
+
+def _b64(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _unb64(text: str) -> bytes:
+    pad = "=" * (-len(text) % 4)
+    return base64.urlsafe_b64decode(text + pad)
 
 
 def issue_token(username: str, role: str, ttl: int = 8 * 3600) -> str:
-    token = secrets.token_urlsafe(24)
-    SESSIONS[token] = {"user": username, "role": role, "exp": time.time() + ttl}
-    return token
+    payload = json.dumps({"u": username, "r": role, "exp": int(time.time()) + ttl},
+                         separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    body = _b64(payload)
+    sig = _b64(hmac.new(_token_secret(), body.encode("ascii"), hashlib.sha256).digest())
+    return body + "." + sig
 
 
 def resolve_token(token: Optional[str]) -> Optional[Dict[str, Any]]:
-    if not token:
+    if not token or token.count(".") != 1:
         return None
-    sess = SESSIONS.get(token)
-    if not sess:
+    body, sig = token.split(".", 1)
+    expect = _b64(hmac.new(_token_secret(), body.encode("ascii"), hashlib.sha256).digest())
+    if not hmac.compare_digest(sig, expect):
         return None
-    if sess["exp"] < time.time():
-        SESSIONS.pop(token, None)
+    try:
+        data = json.loads(_unb64(body).decode("utf-8"))
+    except (ValueError, json.JSONDecodeError):
         return None
-    return sess
+    if int(data.get("exp", 0)) < time.time():
+        return None
+    return {"user": data.get("u"), "role": data.get("r"), "exp": data.get("exp")}
 
 
 # --------------------------------------------------------------------- 权限
