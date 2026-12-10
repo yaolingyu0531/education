@@ -166,10 +166,10 @@
 
     <section class="panel on" id="panel-search">
       <div class="card">
-        <h3>检索业务文档</h3>
-        <input id="q" placeholder="例如：连续求助 漏接 / 换助教 交接 / 退课 基线">
+        <h3>检索学生求助</h3>
+        <input id="q" placeholder="搜学生求助，例如：极限 / 作业没交 / 换助教">
         <div style="margin-top:10px"><button class="btn" id="searchBtn">检索</button></div>
-        <div class="hint">返回原文出处与证据编号。</div>
+        <div class="hint">只搜学生提交过的求助记录；项目文档在「开发日志」。</div>
       </div>
       <div id="searchOut"></div>
     </section>
@@ -282,14 +282,14 @@
                 <div class="acc">
           <div class="acc-head"><b>先看这里：一分钟上手</b><span class="u">点开看怎么用 ▾</span></div>
           <div class="acc-body"><p class="acc-sum">第一次用，按这三步走就够了。</p><ol>
-<li><b>想知道某个问题有没有资料</b> → 去「求助检索」，把你遇到的问题写进去。</li>
+<li><b>想知道某个问题有没有资料</b> → 去「课程检索」，写课程关键词。</li>
 <li><b>想给某个学生写跟进建议</b> → 去「辅导建议」，填四样东西，点生成。</li>
 <li><b>想让它自动跑一遍看过程</b> → 去「Agent 协作」，点运行，看它一步一步做了什么。</li>
 </ol>
 <p class="acc-tip">记住一句话：这个系统只帮你把事实摆清楚，最后拍板的是人，不是它。</p></div>
         </div>
         <div class="acc">
-          <div class="acc-head"><b>求助检索（就是查资料）</b><span class="u">点开看怎么用 ▾</span></div>
+          <div class="acc-head"><b>课程检索（就是查讲义）</b><span class="u">点开看怎么用 ▾</span></div>
           <div class="acc-body"><p class="acc-sum">把问题写进去，它把相关的原话和出处翻出来给你看。</p><ol>
 <li>在框里写你遇到的问题，越短越好。比如：<code>学生问了两次没人回</code>、<code>换助教 交接</code>。</li>
 <li>每条结果会写清楚：<b>这段话出自哪份文件、第几行</b>，右边有个分数，越高说明越对得上。</li>
@@ -748,40 +748,64 @@ document.querySelectorAll('nav button').forEach(b => {
 });
 
 // ---------------- 检索
-$('#searchBtn').onclick = () => doSearch('core');
+$('#searchBtn').onclick = () => doSearch('tickets');
 $('#refSearchBtn').onclick = () => doSearch('reference');
 $('#rq').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch('reference'); });
 $('#nodeBtn').onclick = loadNeighbors;
 $('#nodeId').addEventListener('keydown', e => { if (e.key === 'Enter') loadNeighbors(); });
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
 
-async function doSearch(scope = 'core') {
+async function doSearch(scope = 'tickets') {
   const isRef = scope === 'reference';
   const q = isRef ? $('#rq').value.trim() : $('#q').value.trim();
   const out = isRef ? '#refOut' : '#searchOut';
-  if (!q) return;
   $(out).innerHTML = '<div class="card"><div class="empty">检索中…</div></div>';
   try {
-    const r = await api('/kb/search?k=6&scope=' + scope + '&q=' + encodeURIComponent(q));
-    if (!r.hits.length) {
-      $(out).innerHTML = '<div class="card"><div class="empty">案例材料没有命中。' +
-        (isRef ? '换个关键词试试。' : '可到「参考资料」检索，或看使用说明里的关键词示例。') + '</div></div>';
+    const r = isRef
+      ? await api('/kb/search?k=6&scope=reference&q=' + encodeURIComponent(q))
+      : await api('/tickets/search?limit=20&q=' + encodeURIComponent(q));
+
+    if (isRef) {
+      if (!r.hits.length) { $(out).innerHTML = '<div class="card"><div class="empty">没有命中。</div></div>'; return; }
+      $(out).innerHTML = r.hits.map(h => `
+        <div class="acc">
+          <div class="acc-head"><span><b>${esc(h.heading || '(无小节)')}</b>
+            <span class="hint" style="margin-left:8px">${esc(h.path)}${h.line ? ' : ' + h.line : ''}</span></span>
+            <span class="u">展开 ▾</span></div>
+          <div class="acc-body"><div class="snippet">${esc(h.text || '')}</div></div>
+        </div>`).join('');
+      document.querySelectorAll('#refOut .acc-head').forEach(hd => hd.onclick = () => hd.parentElement.classList.toggle('open'));
       return;
     }
-    $(out).innerHTML = `<div class="hint" style="margin:0 0 8px">命中 ${r.hits.length} 条，点标题展开</div>` + r.hits.map((h, i) => `
+
+    // 求助记录
+    if (!r.total) {
+      $(out).innerHTML = '<div class="card"><div class="empty">没有找到相关求助记录。换个关键词试试。</div></div>';
+      return;
+    }
+    $(out).innerHTML = `<div class="hint" style="margin:0 0 8px">命中 ${r.total} 条求助，点标题展开</div>` + r.items.map(t => `
       <div class="acc">
         <div class="acc-head">
-          <span><b>${esc(h.heading || '(无小节)')}</b>
-            <span class="hint" style="margin-left:8px">${esc(h.path)}${h.line ? ' : ' + h.line : ''} · 相关度 ${h.score.toFixed(1)}</span></span>
+          <span><b>${esc(t.topic)}</b>
+            <span class="hint" style="margin-left:8px">${esc(t.course)} · 学生 ${esc(t.student_id || '-')} · ${esc(t.status_label)} · ${esc((t.created_at || '').slice(0, 10))}</span></span>
           <span class="u">展开 ▾</span>
         </div>
         <div class="acc-body">
-          ${(h.facts || []).length ? '<div style="margin-bottom:6px">' + h.facts.map(f => `<span class="pill info">education-${f}</span>`).join('') + '</div>' : ''}
-          <div class="snippet">${esc(h.text || '')}</div>
+          <div style="margin-bottom:6px"><b>学生描述：</b>${esc(t.detail)}</div>
+          ${t.reply ? `<div class="acc-tip"><b>助教回复：</b>${esc(t.reply)}</div>` : '<div class="hint">尚未回复</div>'}
+          <div style="margin-top:8px"><button class="btn ghost" onclick="openTabAndTicket('${t.id}')">去处理这条</button></div>
         </div>
       </div>`).join('');
-    document.querySelectorAll(out + ' .acc-head').forEach(hd => hd.onclick = () => hd.parentElement.classList.toggle('open'));
-  } catch (e) { $(out).innerHTML = `<div class="card"><div class="err">检索失败：${esc(e.message)}</div></div>`; }
+    document.querySelectorAll('#searchOut .acc-head').forEach(hd => hd.onclick = () => hd.parentElement.classList.toggle('open'));
+  } catch (e) {
+    $(out).innerHTML = `<div class="card"><div class="err">检索失败：${esc(e.message)}</div></div>`;
+  }
+}
+
+function openTabAndTicket(tid) {
+  document.querySelectorAll('nav button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === 'handle'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'panel-handle'));
+  openTicket(tid);
 }
 
 // ---------------- Wiki
@@ -978,7 +1002,7 @@ function refreshAll() {
   if (can('graph:read') && role !== 'teacher') loadWiki();
   if (can('audit:read')) loadAudit();
 }
-function doSearchByDefault() { $('#q').value = '连续求助 漏接 换助教 交接'; doSearch(); }
+function doSearchByDefault() { $('#q').value = '极限'; doSearch(); }
 
 (async () => {
   if (TOKEN) {
