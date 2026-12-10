@@ -175,8 +175,17 @@ def load_graph() -> Graph:
 
 
 def _is_core(path: str) -> bool:
-    """核心材料：case/ 下的场景文档（结论型、可验收）；其余一律算参考资料。"""
+    """核心材料：case/ 下的场景文档（结论型、可验收）。"""
     return str(path or "").startswith("case/")
+
+
+def _is_course(path: str) -> bool:
+    """课程内容：course/ 下放真正的课程材料（讲义、例题、FAQ）。
+
+    注意：case/ 与其余文档是“做这个产品”的调研材料，不是课程知识，
+    不能拿来回答学生“这个知识点怎么理解”这类问题。
+    """
+    return str(path or "").startswith("course/")
 
 
 def search(query: str, k: int = 6, scope: str = "core") -> List[Dict[str, Any]]:
@@ -186,8 +195,10 @@ def search(query: str, k: int = 6, scope: str = "core") -> List[Dict[str, Any]]:
     hits = [{"score": s, **doc} for s, doc in _BM25.search(query, max(k * 4, 24))]
     if scope == "core":
         hits = [h for h in hits if _is_core(h.get("path", ""))]
+    elif scope == "course":
+        hits = [h for h in hits if _is_course(h.get("path", ""))]
     elif scope == "reference":
-        hits = [h for h in hits if not _is_core(h.get("path", ""))]
+        hits = [h for h in hits if not _is_core(h.get("path", "")) and not _is_course(h.get("path", ""))]
     return hits[:k]
 
 
