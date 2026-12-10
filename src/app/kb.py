@@ -176,7 +176,7 @@ def load_graph() -> Graph:
 
 def _is_core(path: str) -> bool:
     """核心材料：case/ 下的场景文档（结论型、可验收）。"""
-    return str(path or "").startswith("case/")
+    return str(path or "").startswith(("case/", "开发日志/"))
 
 
 def _is_course(path: str) -> bool:
@@ -227,3 +227,39 @@ def retrieve_context(query: str, k: int = 4) -> Dict[str, Any]:
                 neighbors.append({"id": n["id"], "type": n.get("type"), "label": n.get("label")})
     return {"chunks": chunks, "facts": sorted(set(fact_ids)),
             "related": neighbors[:12], "query": query}
+
+
+def docs(scope: str = "core") -> Dict[str, Any]:
+    """把索引按文档分组，返回小节列表（标题/行号/字数/预览），供前端折叠展示。"""
+    load_index()
+    chunks = _CHUNKS if "_CHUNKS" in globals() else []
+    if not chunks:
+        import json as _json
+        with open(core.path_of("runtime") + "/index.json", "r", encoding="utf-8") as fh:
+            data = _json.load(fh)
+        chunks = data.get("chunks", data) if isinstance(data, dict) else data
+
+    def keep(path: str) -> bool:
+        if scope == "core":
+            return _is_core(path)
+        if scope == "course":
+            return _is_course(path)
+        return not _is_core(path) and not _is_course(path)
+
+    groups: Dict[str, List[Dict[str, Any]]] = {}
+    for c in chunks:
+        path = c.get("path", "")
+        if not keep(path):
+            continue
+        groups.setdefault(path, []).append({
+            "heading": c.get("heading", ""),
+            "line": c.get("line", 0),
+            "chars": len(c.get("text", "")),
+            "preview": (c.get("text", "") or "")[:160],
+        })
+    items = []
+    for path, secs in sorted(groups.items()):
+        secs.sort(key=lambda x: x["line"])
+        items.append({"path": path, "name": path.split("/")[-1], "sections": secs,
+                      "count": len(secs), "chars": sum(x["chars"] for x in secs)})
+    return {"scope": scope, "docs": items, "total": len(items)}
