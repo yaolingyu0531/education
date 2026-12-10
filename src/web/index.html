@@ -176,7 +176,7 @@
       <div class="card">
         <h3>知识图谱</h3>
         <div id="graphStats" class="kv"></div>
-        <div class="hint">按类型浏览；点一行看连接。</div>
+        <div class="hint">点一行，看它跟谁有关。</div>
       </div>
       <div class="card">
         <table id="wikiTable"><thead><tr><th>类型</th><th>条目</th><th>摘要</th><th>连接</th></tr></thead><tbody></tbody></table>
@@ -188,9 +188,9 @@
       <div class="card">
         <h3>知识图谱</h3>
         <div id="graphStats" class="kv"></div>
-        <div class="hint">输入节点 id 查一跳邻居。</div>
+        <div class="hint">输入编号，看它跟谁有关系。</div>
         <div class="row" style="margin-top:12px">
-          <div><label>节点 id</label><input id="nodeId" placeholder="f11 或 fact:f11"></div>
+          <div><label>节点 id</label><input id="nodeId" placeholder="例如 f11"></div>
           <div style="align-self:end"><button class="btn" id="nodeBtn">查邻居</button></div>
         </div>
       </div>
@@ -585,7 +585,7 @@ async function doSearch(scope = 'core') {
     }
     $(out).innerHTML = r.hits.map(h => `
       <div class="card hit">
-        <span class="score">score ${h.score}</span>
+        <span class="score">相关度 ${h.score}</span>
         <b>${esc(h.heading || '(无小节)')}</b> <span class="hint">· ${esc(h.path)}${h.line ? ' : ' + h.line : ''}</span>
         ${(h.facts || []).length ? '<div style="margin-top:4px">' + h.facts.map(f => `<span class="pill info">education-${f}</span>`).join('') + '</div>' : ''}
         <div class="snippet">${esc((h.text || '').slice(0, 320))}</div>
