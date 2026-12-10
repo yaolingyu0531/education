@@ -154,74 +154,39 @@ def _llm(prompt: str, num: int = 260) -> Optional[str]:
 
 
 def ai_suggest(ticket_id: str, actor: str) -> Dict[str, Any]:
-    """教师侧：给一条可直接改用的处理建议（含事实复述、分步动作、跟进时点）。"""
+    """教师侧：基于这条求助本身给处理建议。
+
+    不引用站内文档——站内是“做这个系统”的调研材料，不是课程内容，
+    拿它当教学依据会答非所问。
+    """
     data = load()
     t = data.get(ticket_id)
     if not t:
         raise KeyError(ticket_id)
 
     course, topic, detail = t.get("course", ""), t.get("topic", ""), t.get("detail", "")
-    query = " ".join(x for x in (course, topic, detail) if x)
-    hits = kb.search(query, 3, scope="all")
-    def _clean(text: str) -> str:
-        lines = []
-        for line in (text or "").splitlines():
-            t = line.strip()
-            if not t or t.startswith(("#", "|", "-", ">", "*", "```")):
-                continue
-            if t.count("|") >= 1 or set(t) <= set("-| "):
-                continue
-            lines.append(re.sub(r"[`*]", "", t))
-        return re.sub(r"\s+", " ", " ".join(lines)).strip()
+    asked = detail.rstrip("。. ")
 
-    # 只用真正提到课程/问题关键词的段落，避免引到无关材料
-    keys = [k for k in (course.strip(), topic.strip()) if len(k) >= 2]
-    keys += [k for k in re.findall(r"[\u4e00-\u9fa5]{2,}", topic) if len(k) >= 2]
-
-    evidence = []
-    for h in hits:
-        body = _clean(h.get("text") or "")
-        if len(body) < 24:
-            continue
-        blob = f"{h.get('heading','')} {body}"
-        if any(k in blob for k in keys):
-            evidence.append({"heading": h.get("heading", ""), "path": h.get("path", ""),
-                             "text": body[:140]})
-
-    draft_info = advice_mod.draft(actor, {
-        "student": t.get("student_id", ""), "course": course, "task": topic,
-        "observations": [detail],
-    })
-    actions = [x.get("action", "") for x in (draft_info.get("suggestions") or [])][:3]
-
-    # 有模型：让模型写成可发的三段式；没模型：用模板拼，内容同样具体
     prompt = (
-        "你在帮课程助教写回复学生的消息。要求：\n"
-        "1) 第一段复述你看到的经过，不加评价；\n"
-        "2) 第二段给 2-3 个具体动作，写清看哪份材料、做哪一步、做到什么程度；\n"
-        "3) 第三段说明什么时候再来找你，以及需要学生补充什么。\n"
-        "不要出现分数、排名、能力判断。总字数 200 字以内。\n"
-        f"课程：{course}\n问题：{topic}\n经过：{detail}\n"
-        f"可用材料：{'；'.join(e['text'] for e in evidence)[:500]}\n"
-        f"参考动作：{'；'.join(actions)}\n只输出正文。"
+        "你在帮课程助教写回复学生的消息。只能根据下面这条求助里的信息写，不要编造课程内容。\n"
+        "结构：第一段复述学生说的经过；第二段给 2-3 个学生自己能做的具体动作；"
+        "第三段说明什么时候再联系、需要学生补什么。\n"
+        "不要评分、不要下能力判断、不要承诺成绩。总字数 180 字以内。\n"
+        f"课程：{course}\n问题：{topic}\n经过：{detail}\n只输出正文。"
     )
-    answer = _llm(prompt, num=320)
+    answer = _llm(prompt, num=300)
     mode = "llm" if answer else "rule"
 
     if not answer:
-        asked = detail.rstrip("。. ")
         steps = [
-            "先定位卡点：让学生指出具体是哪一句/哪一步看不懂（是定义、是推导，还是不会套公式）。",
-            f"给最小例子：围绕「{topic}」挑一道最简单的同类题，示范一遍，再让学生照着做一遍。",
-            "约定检查点：今天做完这一步，把过程和卡住的地方各写一句发回来，24 小时内给答复。",
+            "先确认卡点：回一句问学生“是看不懂定义，还是不知道这类题怎么下手”，别急着讲。",
+            f"给最小动作：让学生只做「{topic}」里最简单的一道，做完把过程拍照或打字发来。",
+            "约定回复时间：告诉学生你会在他发来后 24 小时内回，避免他反复问。",
         ]
-        if evidence:
-            e0 = evidence[0]
-            steps.insert(2, f"指定材料：先看《{e0['heading'] or e0['path']}》里的相关段落（{e0['text'][:60]}…）。")
         answer = (
             f"我看了你的情况：{asked}。\n\n"
             + "\n".join(f"{i}. {x}" for i, x in enumerate(steps, 1))
-            + f"\n\n一共 {len(steps)} 步，今天先做前两步；做完把结果发我，我按第 {len(steps)} 步的时间点回你。"
+            + "\n\n这条只根据学生描述写，具体知识点要你确认后再补。"
         )
 
     now = core.now()
@@ -232,13 +197,12 @@ def ai_suggest(ticket_id: str, actor: str) -> Dict[str, Any]:
     data[ticket_id] = t
     save(data)
     core.audit("ticket.ai_suggest", actor, "", {"id": ticket_id, "mode": mode})
-    return {"draft": answer, "mode": mode, "evidence": evidence,
-            "status": draft_info.get("status"), "blockers": draft_info.get("blockers", []),
-            "citations": draft_info.get("citations", {})}
+    return {"draft": answer, "mode": mode, "evidence": [],
+            "note": "依据仅来自这条求助，不含课程内容；知识点由老师补充。"}
 
 
 def ai_answer(ticket_id: str, actor: str) -> Dict[str, Any]:
-    """学生侧：AI 先答一版（FAQ 检索 + 可选模型），并明确说明这是自动回答。"""
+    """学生侧：先查课程内容库；没有课程内容就如实说明，不拿项目材料充数。"""
     data = load()
     t = data.get(ticket_id)
     if not t:
@@ -248,28 +212,42 @@ def ai_answer(ticket_id: str, actor: str) -> Dict[str, Any]:
     if t.get("student_id") != sid:
         raise PermissionError("只能对自己的求助提问")
 
-    query = " ".join(x for x in (t.get("course", ""), t.get("topic", ""), t.get("detail", "")) if x)
-    hits = kb.search(query, 3, scope="all")
+    course, topic, detail = t.get("course", ""), t.get("topic", ""), t.get("detail", "")
+    query = " ".join(x for x in (course, topic) if x)
+    hits = kb.search(query, 3, scope="course") if query else []
+
     evidence = [{"heading": h.get("heading", ""), "path": h.get("path", ""),
-                 "text": (h.get("text") or "")[:180]} for h in hits]
+                 "text": (h.get("text") or "")[:200]} for h in hits]
+
+    if not hits:
+        # 没有课程内容：不给“看起来像答案”的东西
+        answer = (
+            "我这边还没有这门课的讲解资料，不能凭空给你讲，怕讲错反而误导你。\n"
+            "你可以先做这三件事：\n"
+            f"1. 回到「{topic}」对应的回放/讲义，找到你卡住的那一句，记下它前后的两句话；\n"
+            "2. 用一句话写出你到底卡在哪：是看不懂符号、不知道怎么下手，还是算到一半断了；\n"
+            "3. 把这两样发给助教，比只说「看不懂」更容易得到有效帮助。"
+        )
+        note = "未引用站内材料——站内是项目调研文档，不是课程内容。"
+        core.audit("ticket.ai_answer", actor, "student", {"id": ticket_id, "mode": "guidance", "hits": 0})
+        return {"answer": answer, "mode": "guidance", "evidence": [],
+                "note": note}
 
     prompt = (
-        "你是课程助手的自动回复。用 3 句话以内回答学生，语气平和，不要下结论。\n"
-        f"课程：{t.get('course','')}\n问题：{t.get('topic','')}\n经过：{t.get('detail','')}\n"
-        f"可参考资料：{'；'.join(e['text'] for e in evidence)[:600]}\n只输出回答正文。"
+        "你是课程助教。只用下面提供的课程材料回答学生，材料没写的不要编。\n"
+        "如果材料不足以回答，就直说“材料里没有讲到这部分”。\n"
+        f"课程：{course}\n问题：{topic}\n经过：{detail}\n"
+        f"课程材料：{'；'.join(e['text'] for e in evidence)[:700]}\n"
+        "用 3-4 句话回答，语气平和，不下结论。只输出正文。"
     )
-    answer = _llm(prompt)
+    answer = _llm(prompt, num=300)
     mode = "llm" if answer else "rule"
     if not answer:
-        snippet = re.sub(r"[|#>*`]", " ", evidence[0]["text"]) if evidence else ""
-        snippet = re.sub(r"\s+", " ", snippet).strip()
-        snippet = snippet.split("。")[0][:80]
-        if snippet:
-            answer = (f"材料里有一段可能对你有用：{snippet}。"
-                      f"还看不懂的话，把卡住的那一步写给我，助教会跟进。")
-        else:
-            answer = "我没找到直接对应的材料。建议把卡住的步骤写清楚，助教会尽快跟进。"
-
-    core.audit("ticket.ai_answer", actor, "student", {"id": ticket_id, "mode": mode})
+        first = re.sub(r"\s+", " ", evidence[0]["text"]).strip()
+        answer = (
+            f"我在课程材料里找到了这一段，可能对你有用：{first[:120]}。\n"
+            f"如果还是卡着，把你写到哪一步断了告诉我，我请助教跟进。"
+        )
+    core.audit("ticket.ai_answer", actor, "student", {"id": ticket_id, "mode": mode, "hits": len(evidence)})
     return {"answer": answer, "mode": mode, "evidence": evidence,
-            "note": "这是自动回答，最终以助教回复为准。"}
+            "note": "这是根据课程材料的自动回答，最终以助教回复为准。"}
