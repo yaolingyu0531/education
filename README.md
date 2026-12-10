@@ -36,9 +36,9 @@ docker build -t learning-support-mvp . && docker run -p 8010:8010 learning-suppo
 | 类型 | 地址 | 状态 |
 | --- | --- | --- |
 | 本地 | `http://127.0.0.1:8010/` | ✅ 可用 |
-| 公网 | 待接入 | ⏳ 需要一台服务器或平台账号，步骤见 [`docs/部署-公网.md`](docs/部署-公网.md) |
+| **公网（WorkBuddy）** | <https://af77c83819b1cc007.app.workbuddy.host/?sharecode=J7U3DHZ44Y> | ✅ 可访问（2026-12-10 实测 `/health` 200） |
 
-> 按评分口径，本地地址与临时隧道都不算部署；这一栏在接上持久地址后填真实 URL。
+> 公网地址为 WorkBuddy 托管实例；访问时需带 `?sharecode=` 参数。
 
 ## 测试方法
 
