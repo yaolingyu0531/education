@@ -209,12 +209,12 @@
     </section>
 
     <section class="panel" id="panel-handle">
+      <div id="handleDetail"></div>
       <div class="card">
-        <h3>处理求助</h3>
-        <div class="hint">点一条展开：看经过、让 AI 给建议、回复学生。</div>
+        <h3>待处理清单</h3>
+        <div class="hint">点「处理这一条」，详情会出现在上方。</div>
         <div id="handleList"><div class="empty">加载中…</div></div>
       </div>
-      <div id="handleDetail"></div>
     </section>
 
     <section class="panel" id="panel-advice">
@@ -519,11 +519,13 @@ async function loadTicketList() {
 }
 
 async function openTicket(tid) {
-  $('#handleDetail').innerHTML = '<div class="card"><div class="empty">加载中…</div></div>';
+  const host = $('#handleDetail');
+  host.innerHTML = '<div class="card"><div class="empty">加载中…</div></div>';
+  host.scrollIntoView({ behavior: 'smooth', block: 'start' });
   try {
     const t = await api('/tickets/' + tid);
-    $('#handleDetail').innerHTML = `
-      <div class="card">
+    host.innerHTML = `
+      <div class="card" style="border-left:3px solid var(--accent)">
         <h3>${esc(t.course)} · ${esc(t.topic)}</h3>
 
         <label style="margin-top:8px">回复学生</label>
