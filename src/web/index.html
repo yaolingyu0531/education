@@ -474,9 +474,9 @@ async function submitTicket() {
 
 async function loadMyTickets() {
   try {
-    const r = await api('/tickets');
+    const r = await api('/tickets?limit=50');
     if (!r.items.length) { $('#myTickets').innerHTML = '<div class="empty">还没有求助。点「提交求助」写一条。</div>'; return; }
-    $('#myTickets').innerHTML = r.items.map(t => `
+    $('#myTickets').innerHTML = `<div class="hint" style="margin-bottom:8px">共 ${r.total} 条，显示最近 ${r.items.length} 条</div>` + r.items.map(t => `
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center">
           <b>${esc(t.course)} · ${esc(t.topic)}</b>
@@ -492,21 +492,27 @@ async function loadMyTickets() {
 
 async function askAI(tid) {
   const box = document.getElementById('ai-' + tid);
-  if (box) box.innerHTML = '<div class="hint">AI 正在看资料…</div>';
+  const t0 = Date.now();
+  if (box) box.innerHTML = '<div class="hint">AI 正在看资料…<span id="ai-t-' + tid + '">0.0s</span>（模型在线约 5–15 秒）</div>';
+  const timer = setInterval(() => {
+    const el = document.getElementById('ai-t-' + tid);
+    if (el) el.textContent = ((Date.now() - t0) / 1000).toFixed(1) + 's';
+  }, 200);
   try {
     const r = await api('/tickets/' + tid + '/ai_answer', { method: 'POST' });
+    clearInterval(timer);
     if (box) box.innerHTML = `<div class="card" style="margin-top:10px;background:#f7faf4">
       <b>AI 的回答</b>${r.mode === 'rule' ? '<span class="pill info">规则回答</span>' : '<span class="pill ok">模型回答</span>'}
       <div style="margin-top:6px">${esc(r.answer)}</div>
-      <div class="hint">${esc(r.note || '')}</div></div>`;
-  } catch (e) { if (box) box.innerHTML = '<div class="err">AI 暂时不可用：' + esc(e.message) + '</div>'; }
+      <div class="hint">${esc(r.note || '')}${r.elapsed_ms ? ' · 用时 ' + (r.elapsed_ms/1000).toFixed(1) + 's' : ''}</div></div>`;
+  } catch (e) { clearInterval(timer); if (box) box.innerHTML = '<div class="err">AI 暂时不可用：' + esc(e.message) + '</div>'; }
 }
 
 async function loadTicketList() {
   try {
-    const r = await api('/tickets');
+    const r = await api('/tickets?limit=50');
     if (!r.items.length) { $('#handleList').innerHTML = '<div class="empty">暂时没有学生求助。</div>'; return; }
-    $('#handleList').innerHTML = r.items.map(t => `
+    $('#handleList').innerHTML = `<div class="hint" style="margin-bottom:8px">共 ${r.total} 条待处理，显示 ${r.items.length} 条</div>` + r.items.map(t => `
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center">
           <b>${esc(t.course)} · ${esc(t.topic)}</b>
