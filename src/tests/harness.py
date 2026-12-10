@@ -244,6 +244,35 @@ def main():
     check("只返回本人记录", all(i.get("course") for i in (mine.get("items") or [])) if mine else False, "")
     check("教师无权访问学生视图（403）", request("GET", "/my/requests", t_teacher)[0] == 403, "")
 
+    print("[21] 求助单：学生提单 → 老师处理 → AI 辅助")
+    status, tk = request("POST", "/tickets", t_student, {
+        "course": "高等数学 A", "topic": "极限定义看不懂",
+        "detail": "10 月 12 日看回放没看懂极限定义，在群里问了没人回。",
+    })
+    check("学生可提交求助", status == 200 and tk.get("status") == "open", str(tk)[:100])
+    tid = (tk or {}).get("id", "")
+
+    status, mine = request("GET", "/tickets", t_student)
+    check("学生看到自己的求助", status == 200 and any(i["id"] == tid for i in (mine or {}).get("items", [])), "")
+
+    status, teacher_list = request("GET", "/tickets", t_teacher)
+    check("老师能看到待处理", status == 200 and any(i["id"] == tid for i in (teacher_list or {}).get("items", [])), "")
+
+    status, sug = request("POST", f"/tickets/{tid}/ai_suggest", t_teacher)
+    check("AI 给老师建议草稿", status == 200 and bool((sug or {}).get("draft")), str(sug)[:100])
+
+    status, ans = request("POST", f"/tickets/{tid}/ai_answer", t_student)
+    check("AI 先答学生一版", status == 200 and bool((ans or {}).get("answer")), str(ans)[:100])
+
+    status, rep = request("POST", f"/tickets/{tid}/reply", t_teacher, {"text": "今晚 8 点答疑，先看第 3 段回放。"})
+    check("老师可回复", status == 200 and (rep or {}).get("status") == "answered", str(rep)[:80])
+
+    status, one = request("GET", f"/tickets/{tid}", t_student)
+    check("学生看到回复", status == 200 and (one or {}).get("reply"), "")
+    check("学生不能回复（403）", request("POST", f"/tickets/{tid}/reply", t_student, {"text": "自己回"})[0] == 403, "")
+    check("老师不能提单（403）", request("POST", "/tickets", t_teacher,
+          {"course": "x", "topic": "y", "detail": "12345678901"})[0] == 403, "")
+
     total = len(PASS) + len(FAIL)
     print(f"\n{'='*52}\n通过 {len(PASS)}/{total}")
     if FAIL:
