@@ -109,7 +109,7 @@ def health() -> Dict[str, Any]:
 
 @app.get("/kb/search")
 def kb_search(q: str = Query(..., min_length=1), k: int = 6,
-              scope: str = Query("core", pattern="^(core|reference|all)$"),
+              scope: str = Query("core", pattern="^(core|course|reference|all)$"),
               user: Dict[str, Any] = Depends(require("kb:search"))) -> Dict[str, Any]:
     hits = kb.search(q, max(1, min(k, 20)), scope=scope)
     core.audit("kb.search", user["user"], user["role"], {"q": q, "hits": len(hits)})
