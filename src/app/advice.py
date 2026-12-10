@@ -68,7 +68,7 @@ def _llm_generate(prompt: str) -> Dict[str, Any]:
 LLM_PROMPT = """你是实习反馈整理助手。只整理事实与建议，不评价学生本人，不给学生定性或评分。
 
 课程：{course}
-岗位任务：{task}
+学习环节：{task}
 观察记录：
 {observations}
 
@@ -142,7 +142,7 @@ def draft(actor: str, payload: Dict[str, Any]) -> Dict[str, Any]:
     if hit_sensitive:
         blockers.append("涉及敏感属性：" + "、".join(hit_sensitive) + "（不得用于能力推断）")
 
-    query = " ".join(x for x in (course, task, joined, "岗位任务 行为实例 改进建议") if x)
+    query = " ".join(x for x in (course, task, joined, "学习环节 行为实例 改进建议") if x)
     ctx = kb.retrieve_context(query, k=4)
     if not ctx["chunks"]:
         blockers.append("知识库无相关依据，停止自动建议")
@@ -184,7 +184,7 @@ def draft(actor: str, payload: Dict[str, Any]) -> Dict[str, Any]:
             for idx, obs in enumerate(observations[:3], 1):
                 link = _match_link(ctx, task or course)
                 suggestions.append({
-                    "action": f"围绕「{task or '岗位任务'}」安排针对性练习，并复核一次同类动作",
+                    "action": f"围绕「{task or '学习环节'}」安排针对性练习，并复核一次同类动作",
                     "evidence": obs,
                     "course_link": link.get("course"),
                     "fact_refs": ctx["facts"][:3],
