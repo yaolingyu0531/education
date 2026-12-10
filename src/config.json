@@ -34,7 +34,10 @@
         "ticket:create",
         "ticket:read",
         "ticket:reply",
-        "ticket:ai"
+        "ticket:ai",
+        "plan:create",
+        "plan:publish",
+        "plan:read"
       ],
       "coordinator": [
         "kb:search",
@@ -48,7 +51,10 @@
         "ticket:create",
         "ticket:read",
         "ticket:reply",
-        "ticket:ai"
+        "ticket:ai",
+        "plan:create",
+        "plan:publish",
+        "plan:read"
       ],
       "teacher": [
         "kb:search",
@@ -57,7 +63,10 @@
         "advice:draft",
         "ticket:read",
         "ticket:reply",
-        "ticket:ai"
+        "ticket:ai",
+        "plan:create",
+        "plan:publish",
+        "plan:read"
       ],
       "reviewer": [
         "kb:search",
@@ -67,7 +76,8 @@
         "audit:read",
         "audit:verify",
         "export",
-        "ticket:read"
+        "ticket:read",
+        "plan:read"
       ],
       "student": [
         "kb:search",
@@ -75,7 +85,8 @@
         "self:read",
         "ticket:create",
         "ticket:read",
-        "ticket:ai"
+        "ticket:ai",
+        "plan:read"
       ]
     },
     "deny": {
@@ -89,14 +100,18 @@
         "advice:draft",
         "admin:users",
         "ticket:reply",
-        "ticket:create"
+        "ticket:create",
+        "plan:create",
+        "plan:publish"
       ],
       "student": [
         "advice:draft",
         "advice:confirm",
         "audit:read",
         "admin:users",
-        "ticket:reply"
+        "ticket:reply",
+        "plan:create",
+        "plan:publish"
       ]
     }
   }
