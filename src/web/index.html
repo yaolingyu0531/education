@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>学习支持与辅导协作 · MVP</title>
+<title>北辰在线学院 · 学习支持与辅导协作</title>
 <style>
   :root{
     --ink:#22322c; --ink2:#4b5f54; --muted:#7d8f85; --line:#dfe6da;
@@ -49,7 +49,22 @@
   .kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;font-size:13px}
   .kv div:nth-child(odd){color:var(--muted)}
   .empty{color:var(--muted);font-size:13px;padding:12px 0}
-  .login-wrap{max-width:380px;margin:60px auto}
+  /* 登录页：左侧品牌 + 右侧表单，窄屏自动单列 */
+  .login-wrap{display:grid;grid-template-columns:1.05fr .95fr;min-height:calc(100vh - 64px);margin:0}
+  .login-brand{background:linear-gradient(150deg,#2d654f,#1d4436);color:#eef5f0;padding:56px 48px;display:flex;flex-direction:column;justify-content:center}
+  .login-brand .kicker{font-size:12px;letter-spacing:.18em;color:#a9c9b8;margin-bottom:14px}
+  .login-brand h2{font-size:30px;line-height:1.35;margin:0 0 16px;font-weight:600;color:#fff}
+  .login-brand p{color:#cfe3d6;font-size:14px;line-height:1.9;margin:0 0 26px}
+  .login-brand ul{list-style:none;padding:0;margin:0}
+  .login-brand li{font-size:13.5px;color:#dcebe2;padding:6px 0 6px 22px;position:relative}
+  .login-brand li::before{content:"·";position:absolute;left:8px;color:#8fc0a8;font-weight:700}
+  .login-card{display:flex;align-items:center;justify-content:center;padding:48px 40px;background:var(--paper)}
+  .login-box{width:100%;max-width:360px}
+  .login-box h3{font-size:20px;margin:0 0 6px}
+  .login-box .tip{color:var(--muted);font-size:13px;margin-bottom:22px}
+  .login-box label{margin-top:14px}
+  .login-box .btn{width:100%;margin-top:20px;padding:11px}
+  @media (max-width:820px){.login-wrap{grid-template-columns:1fr}.login-brand{display:none}}
   .err{color:var(--bad);font-size:13px;margin-top:8px}
   code{background:#f2f5ee;padding:1px 5px;border-radius:4px;font-size:12.5px}
 </style>
@@ -57,8 +72,8 @@
 <body>
 
 <header>
-  <h1>学习支持与辅导协作 · MVP</h1>
-  <span class="sub">知行职业学院 · 实习反馈里的能力缺口</span>
+  <h1>学习支持与辅导协作</h1>
+  <span class="sub">北辰在线学院 · 学生求助归并与辅导协作</span>
   <span class="spacer"></span>
   <span class="who" id="who"></span>
   <span class="badge" id="llmBadge" title="模型状态"></span>
@@ -68,32 +83,45 @@
 <main>
   <!-- 登录 -->
   <div id="loginView" class="login-wrap">
-    <div class="card">
-      <h3>登录</h3>
-      <label>用户名</label><input id="u" value="teacher">
-      <label>口令</label><input id="p" type="password" value="teacher123">
-      <div class="hint">演示账号：teacher/teacher123 · reviewer/review123 · admin/admin123 · student/student123</div>
-      <div style="margin-top:14px"><button class="btn" id="loginBtn">登录</button></div>
-      <div class="err" id="loginErr"></div>
-    </div>
+    <section class="login-brand">
+      <div class="kicker">BEICHEN ONLINE ACADEMY</div>
+      <h2>让每一次求助<br>都有人接手</h2>
+      <p>学生的问题散在群聊、作业评论和私信里。我们把它们归并成一条可跟进的记录，助教确认后再进入待办——系统只整理证据，不替人下结论。</p>
+      <ul>
+        <li>跨渠道求助归并，识别「连续两次未回复」</li>
+        <li>换班交接清单：缺什么、谁接手、下一步</li>
+        <li>只读、留痕、可回滚，学生数据不出校</li>
+      </ul>
+    </section>
+    <section class="login-card">
+      <div class="login-box">
+        <h3>登录工作空间</h3>
+        <div class="tip">使用组织分配的账号继续</div>
+        <label>用户名</label><input id="u" value="teacher" autocomplete="username">
+        <label>口令</label><input id="p" type="password" value="teacher123" autocomplete="current-password">
+        <button class="btn" id="loginBtn">登 录</button>
+        <div class="err" id="loginErr"></div>
+        <div class="hint">演示账号：teacher / teacher123（助教）· reviewer / review123（教学负责人）· admin / admin123（管理员）</div>
+      </div>
+    </section>
   </div>
 
   <!-- 主体 -->
   <div id="app" style="display:none">
     <nav>
-      <button data-tab="search" class="on">知识检索</button>
-      <button data-tab="wiki">知识图谱 Wiki</button>
-      <button data-tab="advice">建议工作台</button>
-      <button data-tab="agent">Agent 工作流</button>
+      <button data-tab="search" class="on">求助检索</button>
+      <button data-tab="wiki">知识图谱</button>
+      <button data-tab="advice">辅导建议</button>
+      <button data-tab="agent">Agent 协作</button>
       <button data-tab="audit">审计</button>
     </nav>
 
     <section class="panel on" id="panel-search">
       <div class="card">
         <h3>检索业务文档</h3>
-        <input id="q" placeholder="例如：换岗 反馈 发错 旧导师 / 完整率 口径 / 24 条建议">
+        <input id="q" placeholder="例如：连续求助 漏接 / 换助教 交接 / 退课 基线">
         <div style="margin-top:10px"><button class="btn" id="searchBtn">检索</button></div>
-        <div class="hint">BM25 检索，命中直接给出原文出处（文件名 · 章节）；证据编号 education-fNN 会附着在结果上。</div>
+        <div class="hint">检索课程材料与访谈记录，命中给出原文出处（文件名 · 章节）与证据编号。</div>
       </div>
       <div id="searchOut"></div>
     </section>
@@ -112,16 +140,17 @@
 
     <section class="panel" id="panel-advice">
       <div class="card">
-        <h3>起草改进建议</h3>
+        <h3>起草辅导建议</h3>
         <div class="row">
           <div><label>学生标识</label><input id="aStudent" placeholder="S-042"></div>
-          <div><label>课程</label><input id="aCourse" value="机电一体化·设备维护"></div>
+          <div><label>课程</label><input id="aCourse" value="高等数学 A"></div>
         </div>
-        <label>岗位任务</label><input id="aTask" value="设备点检与交接">
+        <label>学习环节</label><input id="aTask" value="高等数学 A · 第三周作业">
         <label>行为实例（一行一条）</label>
-        <textarea id="aObs">6 月 3 日点检表漏填润滑项
-交接班记录未签名，次日重复停机</textarea>
-        <div class="hint">没有行为实例、或涉及家庭背景等敏感属性时，系统会直接拦截，不生成建议。</div>
+        <textarea id="aObs">10 月 12 日在群里提问极限定义，未回复
+10 月 15 日作业评论区再次提问同类问题，仍无人回复
+10 月 18 日私信助教，未提交第三次作业</textarea>
+        <div class="hint">只写印象（如「学习态度不好」）、或涉及家庭/健康等敏感属性时，系统直接拦截，不生成建议。</div>
         <div style="margin-top:12px"><button class="btn" id="draftBtn">生成建议</button></div>
       </div>
       <div id="adviceOut"></div>
@@ -136,12 +165,12 @@
         <h3>Agent 工作流（工具调用）</h3>
         <div class="row">
           <div><label>学生标识</label><input id="gStudent" value="S-042"></div>
-          <div><label>课程</label><input id="gCourse" value="机电一体化·设备维护"></div>
+          <div><label>课程</label><input id="gCourse" value="高等数学 A"></div>
         </div>
-        <label>岗位任务</label><input id="gTask" value="设备点检与交接">
+        <label>学习环节</label><input id="gTask" value="高等数学 A · 第三周作业">
         <label>行为实例（一行一条）</label>
-        <textarea id="gObs">6 月 3 日点检表漏填润滑项
-交接班记录未签名，次日重复停机</textarea>
+        <textarea id="gObs">10 月 12 日在群里提问极限定义，未回复
+10 月 18 日私信助教，未提交第三次作业</textarea>
         <div class="hint">模型可用时由模型决定调用哪个工具；不可用时走脚本计划，mode 字段会如实标注。</div>
         <div style="margin-top:12px"><button class="btn" id="agentBtn">运行 Agent</button></div>
       </div>
