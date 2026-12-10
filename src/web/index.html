@@ -472,7 +472,7 @@ $('#agentBtn').onclick = async () => {
 // ---------------- 工具
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function refreshAll() { doSearchByDefault(); loadAdviceList(); loadWiki(); loadAudit(); }
-function doSearchByDefault() { $('#q').value = '换岗 反馈 发错 旧导师'; doSearch(); }
+function doSearchByDefault() { $('#q').value = '连续求助 漏接 换助教 交接'; doSearch(); }
 
 (async () => {
   if (TOKEN) {
