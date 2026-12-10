@@ -49,6 +49,19 @@
   .kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;font-size:13px}
   .kv div:nth-child(odd){color:var(--muted)}
   .empty{color:var(--muted);font-size:13px;padding:12px 0}
+  /* 使用说明：可展开条目 */
+  .acc{border:1px solid var(--line);border-radius:10px;margin:10px 0;overflow:hidden;background:#fff}
+  .acc-head{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;cursor:pointer;font-size:14px}
+  .acc-head:hover{background:#f7faf4}
+  .acc-head .u{font-size:12px;color:var(--muted)}
+  .acc-body{display:none;padding:0 16px 14px;font-size:13.5px;color:var(--ink2);line-height:1.9}
+  .acc.open .acc-body{display:block}
+  .acc.open .acc-head{background:#f2f7ee}
+  .acc-body ol,.acc-body ul{margin:6px 0 0;padding-left:22px}
+  .acc-body li{margin:4px 0}
+  .acc-sum{color:var(--muted);margin:0 0 8px}
+  .acc-tip{background:#fbf7e8;border-left:3px solid #d9b45a;padding:8px 10px;border-radius:4px;margin:10px 0 0;font-size:13px}
+  .acc-code{background:#f3f5ef;padding:8px 10px;border-radius:6px;font-family:Consolas,monospace;font-size:12.5px;white-space:pre-wrap;margin:6px 0}
   /* 登录页：左侧品牌 + 右侧表单，窄屏自动单列 */
   .login-wrap{display:grid;grid-template-columns:1.05fr .95fr;min-height:calc(100vh - 64px);margin:0}
   .login-brand{background:linear-gradient(150deg,#2d654f,#1d4436);color:#eef5f0;padding:56px 48px;display:flex;flex-direction:column;justify-content:center}
@@ -116,6 +129,7 @@
   <!-- 主体 -->
   <div id="app" style="display:none">
     <nav>
+      <button data-tab="help" class="on">使用说明</button>
       <button data-tab="student" data-roles="student">我的求助</button>
       <button data-tab="search" class="on">求助检索</button>
       <button data-tab="reference">参考资料</button>
@@ -124,7 +138,6 @@
       <button data-tab="advice">辅导建议</button>
       <button data-tab="agent">Agent 协作</button>
       <button data-tab="audit">审计</button>
-      <button data-tab="help">使用说明</button>
     </nav>
 
     <section class="panel" id="panel-student">
@@ -233,36 +246,117 @@
       <div class="card"><table id="auditTable"><thead><tr><th>时间</th><th>动作</th><th>操作者</th><th>摘要</th></tr></thead><tbody></tbody></table></div>
     </section>
 
-    <section class="panel" id="panel-help">
+    <section class="panel on" id="panel-help">
       <div class="card help-teacher">
         <h3>教师端使用说明</h3>
-        <table>
-          <thead><tr><th style="width:130px">功能</th><th>怎么用</th></tr></thead>
-          <tbody>
-            <tr><td>求助检索</td><td>输入关键词（如「连续求助 漏接」），结果显示原文出处与证据编号。</td></tr>
-            <tr><td>参考资料</td><td>长篇材料（访谈原文、训练记录、技术方案）。结论以「求助检索」里的案例材料为准。</td></tr>
-            <tr><td>Wiki</td><td>按类型浏览角色、事实、需求、度量；点一行看它的连接关系。</td></tr>
-            <tr><td>知识图谱</td><td>输入节点 id（<code>f11</code> 或 <code>fact:f11</code>），查看一跳邻居与关系类型。</td></tr>
-            <tr><td>辅导建议</td><td>填学生、课程、学习环节与求助记录 → 生成建议。只写印象（如「学习态度不好」）会被拦截；建议需教学负责人确认后才生效。</td></tr>
-            <tr><td>Agent 协作</td><td>点「运行 Agent」，系统依次调用检索 / 图谱 / 红线工具，结果与步骤全部留痕；模型不可用时走脚本计划（<code>mode=scripted</code>）。</td></tr>
-          </tbody>
-        </table>
-        <div class="hint">你只能看到自己的建议与检索；审计与复核由教学负责人完成，不能确认自己起草的建议。</div>
+        <div class="hint">点每一条展开详细用法。带 ⚠ 的是容易出错的步骤。</div>
+                <div class="acc">
+          <div class="acc-head"><b>求助检索</b><span class="u">查看详细用法 ▾</span></div>
+          <div class="acc-body"><p class="acc-sum">按关键词找案例材料，拿到可引用的出处与证据编号。</p><ol>
+<li>在输入框写关键词。推荐从问题本身出发：<code>连续求助 漏接</code>、<code>换助教 交接</code>、<code>退课 基线</code>。</li>
+<li>看结果卡片三处信息：<b>小节标题</b>（讲的是什么）、<b>出处</b>（文件名 + 行号）、<b>score</b>（相关度，越高越相关）。</li>
+<li>卡片里的 <code>education-fNN</code> 是证据编号，起草建议引用它，评审能顺着编号回到原文。</li>
+<li>没命中时：换更短的关键词，或去「参考资料」检索长篇原文。</li>
+</ol>
+<p class="acc-tip">只检索案例材料（结论型）；访谈原文与训练记录在「参考资料」。</p></div>
+        </div>
+        <div class="acc">
+          <div class="acc-head"><b>参考资料</b><span class="u">查看详细用法 ▾</span></div>
+          <div class="acc-body"><p class="acc-sum">长篇材料的原文检索：访谈记录、FDE 训练、技术方案。</p><ol>
+<li>什么时候用：要引用访谈原话、要核对九阶段要求、要查技术细节时。</li>
+<li>推荐关键词：<code>换岗 旧导师</code>、<code>四来源收敛</code>、<code>主排序 判据</code>。</li>
+<li>结果只作证据，不作结论：结论以「求助检索」里的案例材料为准。</li>
+<li>引用时同样保留文件名与行号，方便评审核对。</li>
+</ol>
+<p class="acc-tip">这一栏内容长、密度高，找原文用，别当需求文档读。</p></div>
+        </div>
+        <div class="acc">
+          <div class="acc-head"><b>Wiki</b><span class="u">查看详细用法 ▾</span></div>
+          <div class="acc-body"><p class="acc-sum">按类型浏览图谱里的角色、事实、需求、度量与决策点。</p><ol>
+<li>表格四列：<b>类型</b>、<b>条目</b>、<b>摘要</b>、<b>连接数</b>。</li>
+<li>类型含义：<code>role</code> 角色、<code>fact</code> 访谈事实、<code>requirement</code> 需求、<code>metric</code> 度量、<code>decision</code> 决策点。</li>
+<li>点任意一行，下方会展开该节点的一跳邻居——用来看“这条事实是谁说的、支撑哪条需求”。</li>
+<li>写需求前先用它确认：这条需求有没有事实支撑、对应哪个度量。</li>
+</ol></div>
+        </div>
+        <div class="acc">
+          <div class="acc-head"><b>知识图谱</b><span class="u">查看详细用法 ▾</span></div>
+          <div class="acc-body"><p class="acc-sum">输入节点 id，查它的一跳邻居与关系。</p><ol>
+<li>节点 id 两种写法等价：<code>f11</code> 与 <code>fact:f11</code>。</li>
+<li>常用查法：从一条事实出发，看它连到哪个角色、哪条需求。</li>
+<li>结果表三列：节点、类型、说明；关系类型见边的字段。</li>
+<li>找不到节点时，先在 Wiki 里搜关键词，确认真实 id。</li>
+</ol></div>
+        </div>
+        <div class="acc">
+          <div class="acc-head"><b>辅导建议</b><span class="u">查看详细用法 ▾</span></div>
+          <div class="acc-body"><p class="acc-sum">填四个字段生成建议；系统会拦截不合格输入，人工确认后才生效。</p><ol>
+<li><b>学生标识</b>：用学号后四位或平台 id，不要写姓名。</li>
+<li><b>课程</b>：写课程名（如 <code>高等数学 A</code>），系统据此映射课程与责任教研组。</li>
+<li><b>学习环节</b>：写具体环节（如 <code>第三周作业</code>），不要写“学习态度”。</li>
+<li><b>求助记录</b>：一行一条，必须含<b>时间 + 动作 + 结果</b>。示例：
+<div class="acc-code">10 月 12 日在群里提问极限定义，未回复
+10 月 18 日第三次作业未提交</div></li>
+<li>点“生成建议”后看三处：<b>状态</b>（待确认 / 已拦截 / 转人工）、<b>置信度</b>（低于 0.55 转人工）、<b>引用</b>（证据编号与出处）。</li>
+<li>状态为“待确认”时，由教学负责人确认；起草人不能确认自己写的建议。</li>
+</ol>
+<p class="acc-tip">会被直接拦截的三种输入：只写印象（“学习态度不好”）、涉及家庭/健康/户籍等敏感属性、检索不到任何依据。</p></div>
+        </div>
+        <div class="acc">
+          <div class="acc-head"><b>Agent 协作</b><span class="u">查看详细用法 ▾</span></div>
+          <div class="acc-body"><p class="acc-sum">让 Agent 自己选工具、走多步，全程留下可核对的轨迹。</p><ol>
+<li>填学生、课程、学习环节、求助记录（与“辅导建议”同一套字段）。</li>
+<li>点“运行 Agent”。系统会依次调用：<code>search_docs</code>（检索）、<code>graph_neighbors</code>（图谱）、<code>check_redlines</code>（红线）。</li>
+<li>看两步结果：上方是<b>汇总</b>（步数、用到的工具、证据编号、是否命中红线、建议状态）；下方是<b>轨迹表</b>（每步的工具、参数、观察、耗时）。</li>
+<li><code>mode=llm</code> 表示由模型决定调用哪一步；<code>mode=scripted</code> 表示模型不可用、走脚本计划。两种都能出结果，区别只在“谁决定下一步”。</li>
+<li>任何一步出错，轨迹里会显示 <code>error</code> 字段，不会静默跳过。</li>
+</ol>
+<p class="acc-tip">模型在线时一次约 20–45 秒；不在线约 1 秒（脚本计划）。</p></div>
+        </div>
+        <div class="acc">
+          <div class="acc-head"><b>审计（仅教学负责人/管理员）</b><span class="u">查看详细用法 ▾</span></div>
+          <div class="acc-body"><p class="acc-sum">查看每一次生成、确认、导出，并校验链是否被改动。</p><ol>
+<li>“校验完整性”：逐条核对哈希链，返回“链完整”或指出断点。</li>
+<li>表格四列：时间、动作、操作者、摘要。</li>
+<li>发现异常时：先校验链，再按时间定位那次操作，最后看摘要里的对象 id。</li>
+</ol></div>
+        </div>
+
       </div>
 
       <div class="card help-student">
         <h3>学生端使用说明</h3>
-        <table>
-          <thead><tr><th style="width:130px">功能</th><th>怎么用</th></tr></thead>
-          <tbody>
-            <tr><td>我的求助</td><td>显示你在课程群里提过、且助教已收到的问题，以及当前跟进状态。</td></tr>
-            <tr><td>课程资料</td><td>检索课程材料与常见问题；结果只展示内容与出处，不展示其他同学的信息。</td></tr>
-          </tbody>
-        </table>
-        <div class="hint">这里看不到任何评价、分数或排名。如需补充描述，请联系你的助教。</div>
+        <div class="hint">点每一条展开详细说明。</div>
+                <div class="acc">
+          <div class="acc-head"><b>我的求助</b><span class="u">查看详细用法 ▾</span></div>
+          <div class="acc-body"><p class="acc-sum">你在课程群里提过、助教已收到的问题，以及当前跟进状态。</p><ol>
+<li>每一行是<b>一条求助</b>：课程、学习环节、状态、跟进说明。</li>
+<li>状态含义：<span class="pill warn">处理中</span> 助教已收到；<span class="pill ok">已受理</span> 已安排；<span class="pill bad">需补充描述</span> 信息不够，需要补充。</li>
+<li>“需补充描述”时：回到群里补一句具体经过（时间、做了什么、卡在哪里），助教会重新跟进。</li>
+<li>这里只显示你自己的记录，看不到其他同学。</li>
+</ol></div>
+        </div>
+        <div class="acc">
+          <div class="acc-head"><b>课程资料</b><span class="u">查看详细用法 ▾</span></div>
+          <div class="acc-body"><p class="acc-sum">检索课程材料与常见问题。</p><ol>
+<li>输入关键词，例如 <code>极限定义</code>、<code>作业提交</code>。</li>
+<li>结果给出原文出处；只展示内容，不展示其他同学的信息。</li>
+<li>找不到时换更短的关键词，或直接在群里问助教。</li>
+</ol></div>
+        </div>
+        <div class="acc">
+          <div class="acc-head"><b>隐私与边界</b><span class="u">查看详细用法 ▾</span></div>
+          <div class="acc-body"><p class="acc-sum">这个系统不评价你，只帮你把求助交接清楚。</p><ul>
+<li>不生成任何分数、排名或“学困”标签。</li>
+<li>不把内容发给家长，也不写回成绩系统。</li>
+<li>数据仅用于助教跟进，按学校要求保存与删除。</li>
+<li>想查看或删除自己的记录，联系助教或课程运营。</li>
+</ul></div>
+        </div>
+
       </div>
     </section>
-  </div>
+
 </main>
 
 <script>
@@ -304,12 +398,12 @@ if (IS_FILE) {
 function applyRole(me) {
   const role = (ME && ME.role) || 'student';
   const allowed = {
-    student: ['student', 'search', 'help'],
-    teacher: ['search', 'reference', 'wiki', 'graph', 'advice', 'agent', 'help'],
-    reviewer: ['advice', 'audit', 'help'],
-    coordinator: ['search', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit', 'help'],
-    admin: ['student', 'search', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit', 'help'],
-  }[role] || ['search', 'help'];
+    student: ['help', 'student', 'search'],
+    teacher: ['help', 'search', 'reference', 'wiki', 'graph', 'advice', 'agent'],
+    reviewer: ['help', 'advice', 'audit'],
+    coordinator: ['help', 'search', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit'],
+    admin: ['help', 'student', 'search', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit'],
+  }[role] || ['help', 'search'];
 
   document.querySelectorAll('nav button[data-tab]').forEach(b => {
     const tab = b.dataset.tab;
@@ -393,6 +487,13 @@ async function loadMe() {
     $('#llmBadge').style.color = on ? 'var(--ok)' : 'var(--warn)';
   } catch { $('#llmBadge').textContent = ''; }
 }
+
+document.querySelectorAll('.acc-head').forEach(h => {
+  h.onclick = () => h.parentElement.classList.toggle('open');
+});
+document.querySelectorAll('.help-teacher .acc, .help-student .acc').forEach((el, i) => {
+  if (i === 0) el.classList.add('open');
+});
 
 document.querySelectorAll('.role-btn').forEach(btn => {
   btn.onclick = () => {
