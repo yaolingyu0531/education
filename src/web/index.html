@@ -130,7 +130,9 @@
   <div id="app" style="display:none">
     <nav>
       <button data-tab="help" class="on">使用说明</button>
+      <button data-tab="submit" data-roles="student">提交求助</button>
       <button data-tab="student" data-roles="student">我的求助</button>
+      <button data-tab="handle" data-roles="teacher">处理求助</button>
       <button data-tab="search" class="on">求助检索</button>
       <button data-tab="reference">参考资料</button>
       <button data-tab="wiki">Wiki</button>
@@ -140,15 +142,24 @@
       <button data-tab="audit">审计</button>
     </nav>
 
+    <section class="panel" id="panel-submit">
+      <div class="card">
+        <h3>提交求助</h3>
+        <label>课程</label><input id="tkCourse" value="高等数学 A">
+        <label>卡在哪一步</label><input id="tkTopic" placeholder="例如：极限定义看不懂">
+        <label>发生了什么事</label>
+        <textarea id="tkDetail" placeholder="写清楚：哪天、想做什么、卡在哪里。例如：10 月 12 日看回放没看懂极限定义，在群里问了没人回。"></textarea>
+        <div style="margin-top:12px"><button class="btn" id="tkSubmit">提交给助教</button></div>
+        <div class="err" id="tkErr"></div>
+        <div class="hint">只写事实就行，不用写得漂亮。</div>
+      </div>
+    </section>
+
     <section class="panel" id="panel-student">
       <div class="card">
         <h3>我的求助</h3>
-        <div class="hint">只显示你的求助与跟进状态。</div>
-        <table id="myTable">
-          <thead><tr><th>课程</th><th>学习环节</th><th>状态</th><th>跟进</th></tr></thead>
-          <tbody></tbody>
-        </table>
-        <div class="empty" id="myEmpty" style="display:none">还没有求助记录。在课程群里提问后，助教会在这里跟进。</div>
+        <div class="hint">点一条可以问 AI，也可以看助教回复。</div>
+        <div id="myTickets"><div class="empty">加载中…</div></div>
       </div>
     </section>
 
@@ -195,6 +206,15 @@
         </div>
       </div>
       <div id="graphOut"></div>
+    </section>
+
+    <section class="panel" id="panel-handle">
+      <div class="card">
+        <h3>处理求助</h3>
+        <div class="hint">点一条展开：看经过、让 AI 给建议、回复学生。</div>
+        <div id="handleList"><div class="empty">加载中…</div></div>
+      </div>
+      <div id="handleDetail"></div>
     </section>
 
     <section class="panel" id="panel-advice">
@@ -419,11 +439,11 @@ if (IS_FILE) {
 function applyRole(me) {
   const role = (ME && ME.role) || 'student';
   const allowed = {
-    student: ['help', 'student', 'search'],
-    teacher: ['help', 'search', 'reference', 'wiki', 'graph', 'advice', 'agent'],
+    student: ['help', 'submit', 'student', 'search'],
+    teacher: ['help', 'handle', 'search', 'reference', 'wiki', 'graph', 'advice', 'agent'],
     reviewer: ['help', 'advice', 'audit'],
-    coordinator: ['help', 'search', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit'],
-    admin: ['help', 'student', 'search', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit'],
+    coordinator: ['help', 'handle', 'search', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit'],
+    admin: ['help', 'handle', 'submit', 'student', 'search', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit'],
   }[role] || ['help', 'search'];
 
   document.querySelectorAll('nav button[data-tab]').forEach(b => {
@@ -438,11 +458,123 @@ function applyRole(me) {
   document.querySelectorAll('.help-teacher').forEach(el => el.style.display = isStudent ? 'none' : 'block');
   document.querySelectorAll('.help-student').forEach(el => el.style.display = isStudent ? 'block' : 'none');
 
-  if (isStudent) loadMyRequests();
+  if (isStudent) { loadMyTickets(); }
+  if (allowed.includes('handle')) loadTicketList();
   else if (allowed.includes('advice')) loadAdviceList();
   if (allowed.includes('graph')) loadGraphStats();
   if (allowed.includes('audit')) { loadAudit(); }
   if (allowed.includes('wiki')) loadWiki();
+}
+
+// ---------------- 求助单
+async function submitTicket() {
+  $('#tkErr').textContent = '';
+  const body = { course: $('#tkCourse').value.trim(), topic: $('#tkTopic').value.trim(), detail: $('#tkDetail').value.trim() };
+  if (!body.course || !body.topic || body.detail.length < 10) {
+    $('#tkErr').textContent = '三项都要填；经过至少 10 个字。';
+    return;
+  }
+  try {
+    await api('/tickets', { method: 'POST', body: JSON.stringify(body) });
+    $('#tkTopic').value = ''; $('#tkDetail').value = '';
+    $('#tkErr').textContent = '';
+    toast('已提交，助教会看到');
+    await loadMyTickets();
+    show('app');
+    document.querySelectorAll('nav button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === 'student'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'panel-student'));
+  } catch (e) { $('#tkErr').textContent = '提交失败：' + e.message; }
+}
+
+async function loadMyTickets() {
+  try {
+    const r = await api('/tickets');
+    if (!r.items.length) { $('#myTickets').innerHTML = '<div class="empty">还没有求助。点「提交求助」写一条。</div>'; return; }
+    $('#myTickets').innerHTML = r.items.map(t => `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <b>${esc(t.course)} · ${esc(t.topic)}</b>
+          <span class="pill ${t.status === 'answered' ? 'ok' : t.status === 'open' ? 'warn' : 'info'}">${esc(t.status_label)}</span>
+        </div>
+        <div class="hint" style="margin-top:6px">${esc(t.detail)}</div>
+        ${t.reply ? `<div class="acc-tip" style="margin-top:8px"><b>助教回复：</b>${esc(t.reply)}</div>` : ''}
+        <div style="margin-top:10px"><button class="btn ghost" onclick="askAI('${t.id}')">问问 AI</button></div>
+        <div id="ai-${t.id}"></div>
+      </div>`).join('');
+  } catch (e) { $('#myTickets').innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>'; }
+}
+
+async function askAI(tid) {
+  const box = document.getElementById('ai-' + tid);
+  if (box) box.innerHTML = '<div class="hint">AI 正在看资料…</div>';
+  try {
+    const r = await api('/tickets/' + tid + '/ai_answer', { method: 'POST' });
+    if (box) box.innerHTML = `<div class="card" style="margin-top:10px;background:#f7faf4">
+      <b>AI 的回答</b>${r.mode === 'rule' ? '<span class="pill info">规则回答</span>' : '<span class="pill ok">模型回答</span>'}
+      <div style="margin-top:6px">${esc(r.answer)}</div>
+      <div class="hint">${esc(r.note || '')}</div></div>`;
+  } catch (e) { if (box) box.innerHTML = '<div class="err">AI 暂时不可用：' + esc(e.message) + '</div>'; }
+}
+
+async function loadTicketList() {
+  try {
+    const r = await api('/tickets');
+    if (!r.items.length) { $('#handleList').innerHTML = '<div class="empty">暂时没有学生求助。</div>'; return; }
+    $('#handleList').innerHTML = r.items.map(t => `
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <b>${esc(t.course)} · ${esc(t.topic)}</b>
+          <span class="pill ${t.status === 'answered' ? 'ok' : 'warn'}">${esc(t.status_label)}</span>
+        </div>
+        <div class="hint" style="margin-top:6px">${esc(t.detail)}</div>
+        <div style="margin-top:10px"><button class="btn ghost" onclick="openTicket('${t.id}')">处理这一条</button></div>
+      </div>`).join('');
+  } catch (e) { $('#handleList').innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>'; }
+}
+
+async function openTicket(tid) {
+  $('#handleDetail').innerHTML = '<div class="card"><div class="empty">加载中…</div></div>';
+  try {
+    const t = await api('/tickets/' + tid);
+    $('#handleDetail').innerHTML = `
+      <div class="card">
+        <h3>${esc(t.course)} · ${esc(t.topic)}</h3>
+        <div class="kv">
+          <div>学生</div><div>${esc(t.student_id || '')}</div>
+          <div>经过</div><div>${esc(t.detail)}</div>
+          <div>状态</div><div>${esc(t.status_label)}</div>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:10px">
+          <button class="btn ghost" onclick="suggestFor('${t.id}')">让 AI 给建议</button>
+        </div>
+        <div id="sug-${t.id}"></div>
+        <label style="margin-top:14px">回复学生</label>
+        <textarea id="reply-${t.id}" placeholder="写清楚下一步：什么时候、做什么、找谁。"></textarea>
+        <div style="margin-top:10px"><button class="btn" onclick="sendReply('${t.id}')">发送回复</button></div>
+        <div class="err" id="rep-err"></div>
+      </div>`;
+  } catch (e) { $('#handleDetail').innerHTML = '<div class="card"><div class="err">' + esc(e.message) + '</div></div>'; }
+}
+
+async function suggestFor(tid) {
+  const box = document.getElementById('sug-' + tid);
+  box.innerHTML = '<div class="hint">AI 正在整理…</div>';
+  try {
+    const r = await api('/tickets/' + tid + '/ai_suggest', { method: 'POST' });
+    box.innerHTML = `<div class="acc-tip" style="margin-top:10px"><b>AI 建议草稿：</b>${esc(r.draft)}
+      <div class="hint">${r.status === 'blocked' ? '系统判定信息不足，先向学生补充提问' : '可编辑后再发给学生'}</div></div>`;
+  } catch (e) { box.innerHTML = '<div class="err">AI 不可用：' + esc(e.message) + '</div>'; }
+}
+
+async function sendReply(tid) {
+  const text = document.getElementById('reply-' + tid).value.trim();
+  if (text.length < 4) { document.getElementById('rep-err').textContent = '回复太短了'; return; }
+  try {
+    await api('/tickets/' + tid + '/reply', { method: 'POST', body: JSON.stringify({ text }) });
+    toast('已回复学生');
+    await loadTicketList();
+    await openTicket(tid);
+  } catch (e) { document.getElementById('rep-err').textContent = '发送失败：' + e.message; }
 }
 
 async function loadGraphStats() {
@@ -528,6 +660,8 @@ document.querySelectorAll('.role-btn').forEach(btn => {
       : '教师登录：检索知识库、查看图谱、起草建议、运行 Agent';
   };
 });
+
+$('#tkSubmit').onclick = submitTicket;
 
 $('#loginBtn').onclick = async () => {
   $('#loginErr').textContent = '';
@@ -767,13 +901,22 @@ $('#agentBtn').onclick = async () => {
 };
 
 // ---------------- 工具
+function toast(msg) {
+  const el = document.createElement('div');
+  el.textContent = msg;
+  el.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#2d654f;color:#fff;padding:10px 18px;border-radius:10px;font-size:13.5px;z-index:99';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2200);
+}
+
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function refreshAll() {
   // 只加载当前角色有权限的内容，避免学生端刷出一堆 403
   const role = (ME && ME.role) || 'student';
   const can = (x) => (ME && ME.permissions || []).includes(x);
   doSearchByDefault();
-  if (role === 'student') { loadMyRequests(); return; }
+  if (role === 'student') { loadMyTickets(); return; }
+  if (can('ticket:read') && role !== 'teacher') { /* 复核只读，不加载处理台 */ }
   if (can('advice:read')) loadAdviceList();
   if (can('graph:read') && role !== 'teacher') loadWiki();
   if (can('audit:read')) loadAudit();
