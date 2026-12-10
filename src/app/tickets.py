@@ -153,6 +153,38 @@ def _llm(prompt: str, num: int = 260) -> Optional[str]:
         return None
 
 
+def _prose(text: str, limit: int = 160) -> str:
+    """把 markdown 片段洗成能读的散文：去掉标题符号、表格、代码围栏。"""
+    out = []
+    for line in (text or "").splitlines():
+        t = line.strip()
+        if not t or t.startswith(("#", "|", ">", "*", "```")):
+            continue
+        if t.count("|") >= 1 or set(t) <= set("-| :"):
+            continue
+        if any(ch in t for ch in "│─→←┌└├"):   # ASCII 示意图/时序图
+            continue
+        if t.startswith("    ") or re.match(r"^[A-Za-z_][\w\.]*\s*[=(]", t):
+            continue
+        t = re.sub(r"[`*]", "", t)
+        t = re.sub(r"\s+", " ", t).strip()
+        if len(t) < 8:
+            continue
+        out.append(t)
+        if sum(len(x) for x in out) >= limit:
+            break
+    joined = " ".join(out)
+    if len(joined) < 8:
+        # 兜底：整段只剩示意图时，去掉图线后保住说明文字
+        raw = re.sub(r"[│─→←┌└├|`*]", " ", text or "")
+        raw = " ".join(l.strip() for l in raw.splitlines() if l.strip())
+        raw = re.sub(r"\s+", " ", raw).strip()
+        joined = raw[:limit]
+    # 只取前两句，避免一口气贴一整节
+    parts = re.split(r"(?<=[。！？])", joined)
+    return "".join(parts[:2])[:limit].strip()
+
+
 def ai_suggest(ticket_id: str, actor: str) -> Dict[str, Any]:
     """教师侧：基于这条求助本身给处理建议。
 
@@ -214,13 +246,40 @@ def ai_answer(ticket_id: str, actor: str) -> Dict[str, Any]:
 
     course, topic, detail = t.get("course", ""), t.get("topic", ""), t.get("detail", "")
     query = " ".join(x for x in (course, topic) if x)
-    hits = kb.search(query, 3, scope="course") if query else []
+    hits = kb.search(query, 8, scope="course") if query else []
 
-    evidence = [{"heading": h.get("heading", ""), "path": h.get("path", ""),
-                 "text": (h.get("text") or "")[:200]} for h in hits]
+    # 用 2 字片段匹配：「极限定义」拆成 极限/限定/定义，避免整词对不上就判无关
+    STOP = {"数学", "课程", "基础", "原理", "技术", "与数", "统计", "电子"}
 
-    if not hits:
-        # 没有课程内容：不给“看起来像答案”的东西
+    def _grams(text: str):
+        clean = re.sub(r"[^\u4e00-\u9fa5A-Za-z0-9]", "", text or "")
+        return {clean[i:i + 2] for i in range(len(clean) - 1)} - STOP
+
+    keys = _grams(topic) | {k for k in _grams(course) if len(k) == 2}
+
+    def _scores(h):
+        head = h.get("heading", "") or ""
+        body = h.get("text") or ""
+        return (sum(1 for k in keys if k in head), sum(1 for k in keys if k in body))
+
+    # 先按标题命中挑，且必须有正文；标题段（只有标题没内容）跳过
+    evidence = []
+    fallback = None
+    for h in hits:                      # 已按 BM25 排序
+        body = _prose(h.get("text") or "")
+        if not body:
+            continue
+        hs, bs = _scores(h)
+        if hs > 0:
+            evidence = [{"heading": h.get("heading", ""), "path": h.get("path", ""), "text": body}]
+            break
+        if fallback is None and bs >= 2:
+            fallback = {"heading": h.get("heading", ""), "path": h.get("path", ""), "text": body}
+    if not evidence and fallback:
+        evidence = [fallback]
+
+    if not evidence:
+        # 没有可用课程内容：不给“看起来像答案”的东西
         answer = (
             "我这边还没有这门课的讲解资料，不能凭空给你讲，怕讲错反而误导你。\n"
             "你可以先做这三件事：\n"
@@ -243,10 +302,11 @@ def ai_answer(ticket_id: str, actor: str) -> Dict[str, Any]:
     answer = _llm(prompt, num=300)
     mode = "llm" if answer else "rule"
     if not answer:
-        first = re.sub(r"\s+", " ", evidence[0]["text"]).strip()
+        first = evidence[0]["text"]
+        head = evidence[0]["heading"] or "课程材料"
         answer = (
-            f"我在课程材料里找到了这一段，可能对你有用：{first[:120]}。\n"
-            f"如果还是卡着，把你写到哪一步断了告诉我，我请助教跟进。"
+            f"我在《{head}》里找到这段，可能正好是你卡住的地方：\n{first}\n\n"
+            f"看完还卡着的话，把「{topic}」具体写到哪一步断了告诉我（拍照或打字都行），我请助教跟进。"
         )
     core.audit("ticket.ai_answer", actor, "student", {"id": ticket_id, "mode": mode, "hits": len(evidence)})
     return {"answer": answer, "mode": mode, "evidence": evidence,
