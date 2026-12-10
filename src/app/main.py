@@ -263,6 +263,12 @@ def ticket_create(body: TicketIn, user: Dict[str, Any] = Depends(require("ticket
         raise HTTPException(status_code=400, detail={"error": "invalid_ticket", "message": str(exc)})
 
 
+@app.get("/tickets/search")
+def ticket_search(q: str = Query("", max_length=80), limit: int = Query(20, ge=1, le=50),
+                  user: Dict[str, Any] = Depends(require("ticket:read"))) -> Dict[str, Any]:
+    return tickets_mod.search(user["user"], user["role"], q, limit)
+
+
 @app.get("/tickets")
 def ticket_list(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0),
                 user: Dict[str, Any] = Depends(require("ticket:read"))) -> Dict[str, Any]:
