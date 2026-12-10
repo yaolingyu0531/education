@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import urllib.request
 from typing import Any, Dict, List, Optional
 
@@ -253,6 +254,34 @@ def create_user(body: CreateUserIn, user: Dict[str, Any] = Depends(require("admi
     core.save_users(users)
     core.audit("admin.user_created", user["user"], user["role"], {"username": body.username, "role": body.role})
     return {"ok": True, "username": body.username, "role": body.role}
+
+
+def _ensure_index() -> None:
+    """启动时确保索引存在且不比文档旧；多实例/无状态平台同样适用。"""
+    index = os.path.join(core.path_of("runtime"), "index.json")
+    docs = os.path.join(core.BASE, "..", "docs")
+    try:
+        need = (not os.path.exists(index))
+        if not need and os.path.isdir(docs):
+            index_m = os.path.getmtime(index)
+            for root, _, files in os.walk(docs):
+                for f in files:
+                    if f.endswith((".md", ".txt", ".csv")) and os.path.getmtime(os.path.join(root, f)) > index_m:
+                        need = True
+                        break
+                if need:
+                    break
+        if need:
+            import subprocess
+            subprocess.run([sys.executable, os.path.join(core.BASE, "scripts", "build_index.py")],
+                           check=False, timeout=180)
+    except Exception:  # noqa: BLE001 索引问题不应阻断服务启动
+        pass
+
+
+@app.on_event("startup")
+def _startup() -> None:
+    _ensure_index()
 
 
 @app.get("/")
