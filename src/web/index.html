@@ -525,19 +525,22 @@ async function openTicket(tid) {
     $('#handleDetail').innerHTML = `
       <div class="card">
         <h3>${esc(t.course)} · ${esc(t.topic)}</h3>
-        <div class="kv">
+
+        <label style="margin-top:8px">回复学生</label>
+        <textarea id="reply-${t.id}" placeholder="写清楚下一步：什么时候、做什么、找谁。"></textarea>
+        <div style="margin-top:10px;display:flex;gap:10px;align-items:center">
+          <button class="btn" onclick="sendReply('${t.id}')">发送回复</button>
+          <button class="btn ghost" onclick="suggestFor('${t.id}')">让 AI 给建议</button>
+          <span class="hint" style="margin:0">AI 建议填在下方，可复制到回复框</span>
+        </div>
+        <div class="err" id="rep-err"></div>
+        <div id="sug-${t.id}"></div>
+
+        <div class="kv" style="margin-top:16px">
           <div>学生</div><div>${esc(t.student_id || '')}</div>
           <div>经过</div><div>${esc(t.detail)}</div>
           <div>状态</div><div>${esc(t.status_label)}</div>
         </div>
-        <div style="margin-top:12px;display:flex;gap:10px">
-          <button class="btn ghost" onclick="suggestFor('${t.id}')">让 AI 给建议</button>
-        </div>
-        <div id="sug-${t.id}"></div>
-        <label style="margin-top:14px">回复学生</label>
-        <textarea id="reply-${t.id}" placeholder="写清楚下一步：什么时候、做什么、找谁。"></textarea>
-        <div style="margin-top:10px"><button class="btn" onclick="sendReply('${t.id}')">发送回复</button></div>
-        <div class="err" id="rep-err"></div>
       </div>`;
   } catch (e) { $('#handleDetail').innerHTML = '<div class="card"><div class="err">' + esc(e.message) + '</div></div>'; }
 }
@@ -547,8 +550,10 @@ async function suggestFor(tid) {
   box.innerHTML = '<div class="hint">AI 正在整理…</div>';
   try {
     const r = await api('/tickets/' + tid + '/ai_suggest', { method: 'POST' });
-    box.innerHTML = `<div class="acc-tip" style="margin-top:10px"><b>AI 建议草稿：</b>${esc(r.draft)}
-      <div class="hint">${r.status === 'blocked' ? '系统判定信息不足，先向学生补充提问' : '可编辑后再发给学生'}</div></div>`;
+    const ta = document.getElementById('reply-' + tid);
+    if (ta && r.draft) ta.value = r.draft;
+    box.innerHTML = `<div class="acc-tip" style="margin-top:10px"><b>AI 建议草稿（已填入上方回复框，可改）：</b>${esc(r.draft)}
+      <div class="hint">${r.status === 'blocked' ? '系统判定信息不足，先向学生补充提问' : '确认无误后点发送'}</div></div>`;
   } catch (e) { box.innerHTML = '<div class="err">AI 不可用：' + esc(e.message) + '</div>'; }
 }
 
