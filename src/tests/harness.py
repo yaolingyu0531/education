@@ -296,6 +296,23 @@ def main():
     check("学生只搜到自己的", st_s == 200 and {i["id"] for i in (own or {}).get("items", [])} <= my_ids,
           f"{own.get('total')} 条 / 我的 {len(my_ids)} 条")
 
+    print("[24] 学习方案：教师定制 → 发布 → 学生可见")
+    st, pl = request("POST", "/plans", t_teacher, {
+        "student_id": "S-042", "course": "高等数学 A",
+        "goal": "能独立完成极限与导数基础题", "context": "前两次作业未交",
+        "weeks": 4,
+    }, timeout=300)
+    check("教师可生成方案", st == 200 and len((pl or {}).get("plan", [])) >= 2, str(pl)[:80])
+    pid = (pl or {}).get("id", "")
+    st, before = request("GET", "/plans", t_student)
+    check("草稿学生不可见", all(i["id"] != pid for i in (before or {}).get("items", [])), str(before.get("total")))
+    st, pub = request("POST", f"/plans/{pid}/publish", t_teacher)
+    check("教师可发布", st == 200 and (pub or {}).get("status") == "published", str(pub)[:60])
+    st, after = request("GET", "/plans", t_student)
+    check("学生能看到已发布方案", any(i["id"] == pid for i in (after or {}).get("items", [])), "")
+    check("学生不能自建方案（403）",
+          request("POST", "/plans", t_student, {"student_id": "S-042", "course": "x", "goal": "y"})[0] == 403, "")
+
     total = len(PASS) + len(FAIL)
     print(f"\n{'='*52}\n通过 {len(PASS)}/{total}")
     if FAIL:
