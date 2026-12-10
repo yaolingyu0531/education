@@ -134,10 +134,7 @@
       <button data-tab="student" data-roles="student">我的求助</button>
       <button data-tab="handle" data-roles="teacher">处理求助</button>
       <button data-tab="search" class="on">求助检索</button>
-      <button data-tab="devlog">开发日志</button>
-      <button data-tab="reference">参考资料</button>
-      <button data-tab="wiki">Wiki</button>
-      <button data-tab="graph">知识图谱</button>
+      <button data-tab="kb">知识库</button>
       <button data-tab="advice">辅导建议</button>
       <button data-tab="refdoc">资料参考</button>
       <button data-tab="audit">审计</button>
@@ -174,48 +171,13 @@
       <div id="searchOut"></div>
     </section>
 
-    <section class="panel" id="panel-devlog">
-      <div class="card">
-        <h3>开发日志</h3>
-        <div class="hint">按文档分组，点标题展开全文；默认折叠，不占屏幕。</div>
-      </div>
-      <div id="devlogList"><div class="empty">加载中…</div></div>
-    </section>
 
-    <section class="panel" id="panel-reference">
-      <div class="card">
-        <h3>参考资料</h3>
-        <input id="rq" placeholder="检索访谈原文、培训记录、技术方案">
-        <div style="margin-top:10px"><button class="btn" id="refSearchBtn">检索</button></div>
-        <div class="hint">这里放长篇材料：调研访谈、FDE 训练记录、技术方案。结论以「求助检索」里的案例材料为准。</div>
-      </div>
-      <div id="refOut"></div>
-    </section>
 
-    <section class="panel" id="panel-wiki">
-      <div class="card">
-        <h3>知识图谱</h3>
-        <div id="graphStats" class="kv"></div>
-        <div class="hint">点一行，看它跟谁有关。</div>
-      </div>
-      <div class="card">
-        <table id="wikiTable"><thead><tr><th>类型</th><th>条目</th><th>摘要</th><th>连接</th></tr></thead><tbody></tbody></table>
-      </div>
-      <div id="wikiDetail"></div>
-    </section>
 
-    <section class="panel" id="panel-graph">
-      <div class="card">
-        <h3>知识图谱</h3>
-        <div id="graphStats" class="kv"></div>
-        <div class="hint">输入编号，看它跟谁有关系。</div>
-        <div class="row" style="margin-top:12px">
-          <div><label>编号</label><input id="nodeId" placeholder="例如 f11"></div>
-          <div style="align-self:end"><button class="btn" id="nodeBtn">查邻居</button></div>
-        </div>
-      </div>
-      <div id="graphOut"></div>
-    </section>
+
+
+
+
 
     <section class="panel" id="panel-handle">
       <div id="handleDetail"></div>
@@ -224,6 +186,32 @@
         <div class="hint">点「处理这一条」，详情会出现在上方。</div>
         <div id="handleList"><div class="empty">加载中…</div></div>
       </div>
+    </section>
+
+    <section class="panel" id="panel-kb">
+      <div class="card">
+        <h3>知识图谱</h3>
+        <div id="graphStats" class="kv"></div>
+        <div class="row" style="margin-top:12px">
+          <div><label>编号</label><input id="nodeId" placeholder="例如 f11"></div>
+          <div style="align-self:end"><button class="btn" id="nodeBtn">查相关条目</button></div>
+        </div>
+        <div class="hint">输入编号，看它跟谁有关。</div>
+      </div>
+      <div id="graphOut"></div>
+
+      <div class="card">
+        <h3>Wiki 条目</h3>
+        <div class="hint">点一行，看它跟谁有关。</div>
+        <table id="wikiTable"><thead><tr><th>类型</th><th>条目</th><th>摘要</th><th>连接</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div id="wikiDetail"></div>
+
+      <div class="card">
+        <h3>开发日志</h3>
+        <div class="hint">按文档分组，默认折叠，点标题展开。</div>
+      </div>
+      <div id="devlogList"><div class="empty">加载中…</div></div>
     </section>
 
     <section class="panel" id="panel-advice">
@@ -287,18 +275,11 @@
 <li>在框里写你遇到的问题，越短越好。比如：<code>学生问了两次没人回</code>、<code>换助教 交接</code>。</li>
 <li>每条结果会写清楚：<b>这段话出自哪份文件、第几行</b>，右边有个分数，越高说明越对得上。</li>
 <li>为什么要看出处：以后开会有人问“你凭什么这么说”，你能当场指出来。</li>
-<li>搜不到就换个说法，或者去「参考资料」里翻原文。</li>
+<li>搜不到就换个说法，或去「开发日志」看项目文档。</li>
 </ol>
-<p class="acc-tip">这一栏只放整理过的案例材料；长篇的访谈、培训笔记在「参考资料」。</p></div>
+<p class="acc-tip">这一栏只放整理过的案例材料；长篇原文与技术方案不再单独开页签。</p></div>
         </div>
-        <div class="acc">
-          <div class="acc-head"><b>参考资料（就是原文区）</b><span class="u">点开看怎么用 ▾</span></div>
-          <div class="acc-body"><p class="acc-sum">访谈记录、培训笔记、技术方案都在这儿，字多、没整理。</p><ol>
-<li>什么时候来：想引用某位老师说过的话，或者想核对培训里的要求。</li>
-<li>搜法跟前面一样，写短句就行，比如 <code>换岗</code>、<code>四来源</code>。</li>
-<li>看到的内容是“证据”，不是“结论”。写方案时，结论要用「求助检索」里的整理版。</li>
-</ol>
-<p class="acc-tip">这儿的东西又长又碎，用它查原话，别拿它当报告读。</p></div>
+        
         </div>
         <div class="acc">
           <div class="acc-head"><b>Wiki（就是名单和关系表）</b><span class="u">点开看怎么用 ▾</span></div>
@@ -428,10 +409,10 @@ function applyRole(me) {
   const role = (ME && ME.role) || 'student';
   const allowed = {
     student: ['help', 'submit', 'student', 'search'],
-    teacher: ['help', 'handle', 'search', 'devlog', 'reference', 'wiki', 'graph', 'advice', 'refdoc'],
+    teacher: ['help', 'handle', 'search', 'refdoc', 'kb', 'advice'],
     reviewer: ['help', 'advice', 'audit'],
-    coordinator: ['help', 'handle', 'search', 'devlog', 'reference', 'refdoc', 'wiki', 'graph', 'advice', 'audit'],
-    admin: ['help', 'handle', 'submit', 'student', 'search', 'devlog', 'reference', 'wiki', 'graph', 'advice', 'refdoc', 'audit'],
+    coordinator: ['help', 'handle', 'search', 'refdoc', 'kb', 'advice', 'audit'],
+    admin: ['help', 'handle', 'submit', 'student', 'search', 'refdoc', 'kb', 'advice', 'audit'],
   }[role] || ['help', 'search'];
 
   document.querySelectorAll('nav button[data-tab]').forEach(b => {
@@ -449,9 +430,8 @@ function applyRole(me) {
   if (isStudent) { loadMyTickets(); }
   if (allowed.includes('handle')) loadTicketList();
   else if (allowed.includes('advice')) loadAdviceList();
-  if (allowed.includes('graph')) loadGraphStats();
+  if (allowed.includes('kb')) { loadGraphStats(); loadWiki(); loadDevlog(); }
   if (allowed.includes('audit')) { loadAudit(); }
-  if (allowed.includes('wiki')) loadWiki();
 }
 
 // ---------------- 求助单
@@ -763,19 +743,15 @@ document.querySelectorAll('nav button').forEach(b => {
     document.querySelectorAll('section.panel').forEach(x => x.classList.remove('on'));
     b.classList.add('on');
     $('#panel-' + b.dataset.tab).classList.add('on');
-    if (b.dataset.tab === 'wiki') loadWiki();
     if (b.dataset.tab === 'audit') loadAudit();
     if (b.dataset.tab === 'advice') loadAdviceList();
-    if (b.dataset.tab === 'graph') loadGraphStats();
-    if (b.dataset.tab === 'devlog') loadDevlog();
     if (b.dataset.tab === 'refdoc') searchRefdoc();
+    if (b.dataset.tab === 'kb') { loadGraphStats(); loadWiki(); loadDevlog(); }
   };
 });
 
 // ---------------- 检索
 $('#searchBtn').onclick = () => doSearch('tickets');
-$('#refSearchBtn').onclick = () => doSearch('reference');
-$('#rq').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch('reference'); });
 $('#nodeBtn').onclick = loadNeighbors;
 $('#nodeId').addEventListener('keydown', e => { if (e.key === 'Enter') loadNeighbors(); });
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
