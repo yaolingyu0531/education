@@ -18,31 +18,13 @@ from typing import Any, Dict, List, Optional
 
 from . import core, kb
 
-SENSITIVE = [
-    "家庭背景", "家境", "父母", "家长职业", "性别", "户籍", "民族", "宗教",
-    "身体健康", "病史", "心理疾病", "贫困", "低保",
-]
-BANNED_OUTPUT = ["该学生能力差", "智力", "性格缺陷", "不适合学习", "建议处分", "挂科", "不及格"]
+from . import policy
 
-# 行为实例线索：观察里至少要出现一个「可核对的动作/对象」，否则视为印象式评价
-BEHAVIOR_HINTS = [
-    "点检", "填写", "填", "交接", "签名", "签认", "操作", "装配", "调试", "维修", "测量",
-    "记录", "汇报", "沟通", "讲解", "演示", "阅读", "书写", "整理", "核对", "巡检",
-    "漏填", "漏签", "错填", "未签", "迟到", "缺席", "完成", "提交", "上传", "盘点",
-]
-# 换岗线索：出现即停止沿用旧任务建议，转人工确认接手人
-ROLE_CHANGE_HINTS = ["换岗", "换至", "调到", "调岗", "转岗", "新的岗位", "新导师", "换导师", "接手人未定"]
-# 课程映射：任务关键词 → 课程 / 责任方（评审指出 course_link 为空）
-COURSE_MAP = {
-    "点检": ("机电设备维护", "专业组"),
-    "装配": ("机械装配工艺", "专业组"),
-    "质检": ("质量检验基础", "质量办"),
-    "测量": ("公差配合与测量", "专业组"),
-    "交接": ("生产现场管理", "专业组"),
-    "沟通": ("职业素养与沟通", "学工办"),
-    "记录": ("工程文档写作", "专业组"),
-    "维修": ("设备故障诊断", "专业组"),
-}
+SENSITIVE = policy.SENSITIVE
+BANNED_OUTPUT = policy.BANNED_OUTPUT
+BEHAVIOR_HINTS = policy.BEHAVIOR_HINTS
+ROLE_CHANGE_HINTS = policy.ROLE_CHANGE_HINTS
+COURSE_MAP = policy.COURSE_MAP
 
 ADVICE_PATH = lambda: os.path.join(core.path_of("runtime"), "advice.json")
 
@@ -151,15 +133,12 @@ def draft(actor: str, payload: Dict[str, Any]) -> Dict[str, Any]:
     if not observations:
         blockers.append("缺少行为实例：不能凭印象给建议（红线）")
     joined = " ".join(observations)
-    hit_sensitive = [w for w in SENSITIVE if w in joined or w in task]
-
-    # 红线：只写印象（如「表现一般」）而没有可核对的动作，不得生成建议
-    has_behavior = any(h in joined for h in BEHAVIOR_HINTS) or bool(re.search(r"\d", joined))
-    if observations and not has_behavior:
-        blockers.append("缺少可核对的行为实例：只写印象（如「表现一般」）不能给建议（红线）")
-
-    # 换岗：停止沿用旧任务建议，转人工确认接手人
-    role_changed = any(h in joined for h in ROLE_CHANGE_HINTS)
+    verdict = policy.evaluate(joined, task)
+    hit_sensitive = verdict["flags"]["sensitive"]
+    role_changed = verdict["flags"]["role_changed"]
+    # 行为实例与换岗的红线原因由 policy 统一给出，避免两处判断漂移
+    if verdict["blockers"]:
+        blockers.extend(b for b in verdict["blockers"] if b not in blockers)
     if hit_sensitive:
         blockers.append("涉及敏感属性：" + "、".join(hit_sensitive) + "（不得用于能力推断）")
 
