@@ -116,7 +116,7 @@
           <button type="button" class="role-btn on" data-role="teacher">教师端</button>
           <button type="button" class="role-btn" data-role="student">学生端</button>
         </div>
-        <div class="tip" id="loginTip">助教登录：查看求助、起草建议、运行 Agent</div>
+        <div class="tip" id="loginTip">助教登录：处理求助、查资料、起草建议</div>
         <label>用户名</label><input id="u" value="teacher" autocomplete="username">
         <label>口令</label><input id="p" type="password" value="teacher123" autocomplete="current-password">
         <button class="btn" id="loginBtn">登 录</button>
@@ -139,7 +139,7 @@
       <button data-tab="wiki">Wiki</button>
       <button data-tab="graph">知识图谱</button>
       <button data-tab="advice">辅导建议</button>
-      <button data-tab="agent">Agent 协作</button>
+      <button data-tab="refdoc">资料参考</button>
       <button data-tab="audit">审计</button>
     </nav>
 
@@ -248,21 +248,14 @@
       </div>
     </section>
 
-    <section class="panel" id="panel-agent">
+    <section class="panel" id="panel-refdoc">
       <div class="card">
-        <h3>Agent 工作流（工具调用）</h3>
-        <div class="row">
-          <div><label>学生标识</label><input id="gStudent" value="S-042"></div>
-          <div><label>课程</label><input id="gCourse" value="高等数学 A"></div>
-        </div>
-        <label>学习环节</label><input id="gTask" value="高等数学 A · 第三周作业">
-        <label>行为实例（一行一条）</label>
-        <textarea id="gObs">10 月 12 日在群里提问极限定义，未回复
-10 月 18 日私信助教，未提交第三次作业</textarea>
-        <div class="hint">流程：想查什么 → 调工具 → 看结果 → 再决定，最多 4 步，全程留痕。</div>
-        <div style="margin-top:12px"><button class="btn" id="agentBtn">运行 Agent</button></div>
+        <h3>资料参考</h3>
+        <div class="hint">搜教案与讲义内容，每条都给出处（文件 · 小节 · 行号），可直接引用。</div>
+        <input id="refdocQ" placeholder="例如：极限定义 / 卡诺图化简 / 三次握手">
+        <div style="margin-top:10px"><button class="btn" id="refdocBtn">查资料</button></div>
       </div>
-      <div id="agentOut"></div>
+      <div id="refdocOut"></div>
     </section>
 
     <section class="panel" id="panel-audit">
@@ -284,7 +277,7 @@
           <div class="acc-body"><p class="acc-sum">第一次用，按这三步走就够了。</p><ol>
 <li><b>想知道某个问题有没有资料</b> → 去「课程检索」，写课程关键词。</li>
 <li><b>想给某个学生写跟进建议</b> → 去「辅导建议」，填四样东西，点生成。</li>
-<li><b>想让它自动跑一遍看过程</b> → 去「Agent 协作」，点运行，看它一步一步做了什么。</li>
+<li><b>写回复要引用教案</b> → 去「资料参考」，搜关键词，拿到出处再回复。</li>
 </ol>
 <p class="acc-tip">记住一句话：这个系统只帮你把事实摆清楚，最后拍板的是人，不是它。</p></div>
         </div>
@@ -332,7 +325,7 @@
 <li><b>怎么看它有没有乱来</b>：下面那张表逐行写着“第几步、用了什么、查到什么、花了多久”。任何一步出错都会显示出来，不会偷偷跳过。</li>
 <li><b>它不能做什么</b>：不能替老师做决定、不能直接回复学生、不能评分。它给的是草稿，拍板的是人。</li><li><b>它依据什么</b>：只依据这条求助里学生写的内容。站内那批调研材料不会被当成课程知识，所以具体知识点要老师自己补。</li>
 </ol>
-<p class="acc-tip">一句话：普通问答是“问一句答一句”；Agent 是“先查证、再回答，并把查证过程摊开给你看”。</p></div>
+</div>
         </div>
         <div class="acc">
           <div class="acc-head"><b>审计（就是流水账）</b><span class="u">点开看怎么用 ▾</span></div>
@@ -435,10 +428,10 @@ function applyRole(me) {
   const role = (ME && ME.role) || 'student';
   const allowed = {
     student: ['help', 'submit', 'student', 'search'],
-    teacher: ['help', 'handle', 'search', 'devlog', 'reference', 'wiki', 'graph', 'advice', 'agent'],
+    teacher: ['help', 'handle', 'search', 'devlog', 'reference', 'wiki', 'graph', 'advice', 'refdoc'],
     reviewer: ['help', 'advice', 'audit'],
-    coordinator: ['help', 'handle', 'search', 'devlog', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit'],
-    admin: ['help', 'handle', 'submit', 'student', 'search', 'devlog', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit'],
+    coordinator: ['help', 'handle', 'search', 'devlog', 'reference', 'refdoc', 'wiki', 'graph', 'advice', 'audit'],
+    admin: ['help', 'handle', 'submit', 'student', 'search', 'devlog', 'reference', 'wiki', 'graph', 'advice', 'refdoc', 'audit'],
   }[role] || ['help', 'search'];
 
   document.querySelectorAll('nav button[data-tab]').forEach(b => {
@@ -602,6 +595,36 @@ async function sendReply(tid) {
   } catch (e) { document.getElementById('rep-err').textContent = '发送失败：' + e.message; }
 }
 
+async function searchRefdoc() {
+  const q = ($('#refdocQ').value || '').trim();
+  const out = $('#refdocOut');
+  if (!q) return;
+  out.innerHTML = '<div class="card"><div class="empty">查询中…</div></div>';
+  try {
+    const r = await api('/kb/search?k=8&scope=course&q=' + encodeURIComponent(q));
+    if (!r.hits.length) {
+      out.innerHTML = '<div class="card"><div class="empty">没有找到对应教案内容。换个关键词，或到「开发日志」看项目文档。</div></div>';
+      return;
+    }
+    out.innerHTML = `<div class="hint" style="margin:0 0 8px">找到 ${r.hits.length} 处依据，点标题展开原文</div>` + r.hits.map((h, i) => `
+      <div class="acc">
+        <div class="acc-head">
+          <span><b>${i + 1}. ${esc(h.heading || '(无小节)')}</b>
+            <span class="hint" style="margin-left:8px">依据：${esc(h.path)}${h.line ? ' 第 ' + h.line + ' 行' : ''}</span></span>
+          <span class="u">展开 ▾</span>
+        </div>
+        <div class="acc-body">
+          <div class="snippet">${esc(h.text || '')}</div>
+          <div class="hint">出处：${esc(h.path)}${h.line ? ' · 第 ' + h.line + ' 行' : ''}</div>
+        </div>
+      </div>`).join('');
+    document.querySelectorAll('#refdocOut .acc-head').forEach(hd => hd.onclick = () => hd.parentElement.classList.toggle('open'));
+    if (r.hits[0]) document.querySelector('#refdocOut .acc').classList.add('open');
+  } catch (e) {
+    out.innerHTML = '<div class="card"><div class="err">查询失败：' + esc(e.message) + '</div></div>';
+  }
+}
+
 async function loadDevlog() {
   const box = $('#devlogList');
   box.innerHTML = '<div class="card"><div class="empty">加载中…</div></div>';
@@ -707,10 +730,12 @@ document.querySelectorAll('.role-btn').forEach(btn => {
     $('#p').value = isStudent ? 'student123' : 'teacher123';
     $('#loginTip').textContent = isStudent
       ? '学生登录：查看自己的求助进度与课程资料（看不到评价与排名）'
-      : '教师登录：检索知识库、查看图谱、起草建议、运行 Agent';
+      : '教师登录：处理求助、查资料、起草建议';
   };
 });
 
+$('#refdocBtn').onclick = searchRefdoc;
+$('#refdocQ').addEventListener('keydown', e => { if (e.key === 'Enter') searchRefdoc(); });
 $('#tkSubmit').onclick = submitTicket;
 
 $('#loginBtn').onclick = async () => {
@@ -743,7 +768,7 @@ document.querySelectorAll('nav button').forEach(b => {
     if (b.dataset.tab === 'advice') loadAdviceList();
     if (b.dataset.tab === 'graph') loadGraphStats();
     if (b.dataset.tab === 'devlog') loadDevlog();
-    if (b.dataset.tab === 'agent') { /* 首次进入不自动跑 */ }
+    if (b.dataset.tab === 'refdoc') searchRefdoc();
   };
 });
 
@@ -943,43 +968,6 @@ $('#verifyBtn').onclick = async () => {
   } catch (e) { $('#verifyOut').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
 };
 
-// ---------------- Agent
-$('#agentBtn').onclick = async () => {
-  const body = {
-    student: $('#gStudent').value.trim(),
-    course: $('#gCourse').value.trim(),
-    task: $('#gTask').value.trim(),
-    observations: $('#gObs').value.split('\n').map(s => s.trim()).filter(Boolean),
-  };
-  $('#agentOut').innerHTML = '<div class="card"><div class="empty">运行中，模型驱动时约 20-45 秒…</div></div>';
-  try {
-    const r = await api('/agent/run', { method: 'POST', body: JSON.stringify(body) });
-    const modePill = r.mode === 'llm' ? '<span class="pill ok">模型驱动</span>' : '<span class="pill warn">脚本计划</span>';
-    const rows = (r.trace || []).map(t => `
-      <tr>
-        <td>${t.step}</td>
-        <td><code>${esc(t.tool)}</code></td>
-        <td>${esc(JSON.stringify(t.args).slice(0, 60))}</td>
-        <td>${esc((t.result && (t.result.query || t.result.node || t.result.sensitive)) ? JSON.stringify(t.result.query || t.result.node || t.result.sensitive).slice(0, 60) : '—')}</td>
-        <td>${t.ms} ms</td>
-      </tr>`).join('');
-    $('#agentOut').innerHTML = `
-      <div class="card">
-        <h3>运行结果 ${modePill}</h3>
-        <div class="kv">
-          <div>步数 / 工具</div><div>${r.steps} 步 · ${(r.tools_used || []).map(esc).join(' / ')}</div>
-          <div>证据编号</div><div>${(r.facts || []).map(f => '<span class="pill info">' + esc(f) + '</span>').join('') || '—'}</div>
-          <div>红线拦截</div><div>${r.redline_blocked ? '<span class="pill bad">命中</span>' : '<span class="pill ok">未命中</span>'}</div>
-          <div>建议状态</div><div>${esc((r.advice && r.advice.status) || '—')}</div>
-        </div>
-        <h3 style="margin-top:14px">工具调用轨迹</h3>
-        <table><thead><tr><th>#</th><th>工具</th><th>参数</th><th>观察</th><th>耗时</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="5" class="empty">无轨迹</td></tr>'}</tbody></table>
-      </div>`;
-  } catch (e) {
-    $('#agentOut').innerHTML = `<div class="card"><div class="err">失败：${esc(e.message)}</div></div>`;
-  }
-};
 
 // ---------------- 工具
 function toast(msg) {
