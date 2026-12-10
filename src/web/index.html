@@ -134,11 +134,11 @@
       <button data-tab="student" data-roles="student">我的求助</button>
       <button data-tab="handle" data-roles="teacher">处理求助</button>
       <button data-tab="search" class="on">求助检索</button>
-      <button data-tab="kb">知识库</button>
-      <button data-tab="advice">辅导建议</button>
       <button data-tab="refdoc">资料参考</button>
+      <button data-tab="advice">辅导建议</button>
+      <button data-tab="kb">知识库</button>
       <button data-tab="audit">审计</button>
-    </nav>
+    </nav>    </nav>
 
     <section class="panel" id="panel-submit">
       <div class="card">
@@ -206,6 +206,12 @@
         <table id="wikiTable"><thead><tr><th>类型</th><th>条目</th><th>摘要</th><th>连接</th></tr></thead><tbody></tbody></table>
       </div>
       <div id="wikiDetail"></div>
+
+      <div class="card">
+        <h3>教案与讲义</h3>
+        <div class="hint">6 门课程，按小节折叠；写回复要引用时看这里。</div>
+      </div>
+      <div id="courseList"><div class="empty">加载中…</div></div>
 
       <div class="card">
         <h3>开发日志</h3>
@@ -409,10 +415,10 @@ function applyRole(me) {
   const role = (ME && ME.role) || 'student';
   const allowed = {
     student: ['help', 'submit', 'student', 'search'],
-    teacher: ['help', 'handle', 'search', 'refdoc', 'kb', 'advice'],
+    teacher: ['help', 'handle', 'search', 'refdoc', 'advice', 'kb'],
     reviewer: ['help', 'advice', 'audit'],
-    coordinator: ['help', 'handle', 'search', 'refdoc', 'kb', 'advice', 'audit'],
-    admin: ['help', 'handle', 'submit', 'student', 'search', 'refdoc', 'kb', 'advice', 'audit'],
+    coordinator: ['help', 'handle', 'search', 'refdoc', 'advice', 'kb', 'audit'],
+    admin: ['help', 'handle', 'submit', 'student', 'search', 'refdoc', 'advice', 'kb', 'audit'],
   }[role] || ['help', 'search'];
 
   document.querySelectorAll('nav button[data-tab]').forEach(b => {
@@ -430,7 +436,7 @@ function applyRole(me) {
   if (isStudent) { loadMyTickets(); }
   if (allowed.includes('handle')) loadTicketList();
   else if (allowed.includes('advice')) loadAdviceList();
-  if (allowed.includes('kb')) { loadGraphStats(); loadWiki(); loadDevlog(); }
+  if (allowed.includes('kb')) { loadGraphStats(); loadWiki(); loadCourses(); loadDevlog(); }
   if (allowed.includes('audit')) { loadAudit(); }
 }
 
@@ -605,6 +611,32 @@ async function searchRefdoc() {
   }
 }
 
+async function loadCourses() {
+  const box = $('#courseList');
+  if (!box) return;
+  box.innerHTML = '<div class="empty">加载中…</div>';
+  try {
+    const r = await api('/kb/docs?scope=course');
+    if (!r.docs.length) { box.innerHTML = '<div class="empty">还没有教案。</div>'; return; }
+    box.innerHTML = r.docs.map(d => `
+      <div class="card">
+        <h3>${esc(d.name)} <span class="hint">${d.count} 节 · ${d.chars} 字</span></h3>
+        ${d.sections.map(sec => `
+          <div class="acc">
+            <div class="acc-head">
+              <span>${esc(sec.heading || '(开头)')} <span class="hint">第 ${sec.line} 行 · ${sec.chars} 字</span></span>
+              <span class="u">展开 ▾</span>
+            </div>
+            <div class="acc-body"><div class="snippet">${esc(sec.preview)}</div>
+              <div class="hint">出处：course/${esc(d.name)}${sec.line ? ' · 第 ' + sec.line + ' 行' : ''}</div></div>
+          </div>`).join('')}
+      </div>`).join('');
+    box.querySelectorAll('.acc-head').forEach(h => h.onclick = () => h.parentElement.classList.toggle('open'));
+  } catch (e) {
+    box.innerHTML = '<div class="card"><div class="err">加载失败：' + esc(e.message) + '</div></div>';
+  }
+}
+
 async function loadDevlog() {
   const box = $('#devlogList');
   box.innerHTML = '<div class="card"><div class="empty">加载中…</div></div>';
@@ -746,7 +778,7 @@ document.querySelectorAll('nav button').forEach(b => {
     if (b.dataset.tab === 'audit') loadAudit();
     if (b.dataset.tab === 'advice') loadAdviceList();
     if (b.dataset.tab === 'refdoc') searchRefdoc();
-    if (b.dataset.tab === 'kb') { loadGraphStats(); loadWiki(); loadDevlog(); }
+    if (b.dataset.tab === 'kb') { loadGraphStats(); loadWiki(); loadCourses(); loadDevlog(); }
   };
 });
 
