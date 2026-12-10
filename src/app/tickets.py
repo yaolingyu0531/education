@@ -16,6 +16,8 @@ from typing import Any, Dict, List, Optional
 from . import advice as advice_mod
 from . import core, kb, policy
 
+_LAST_META: Dict[str, Any] = {"mode": "none", "tokens": 0, "elapsed_ms": 0}
+
 TICKET_PATH = lambda: os.path.join(core.path_of("runtime"), "tickets.json")
 
 STATUS_LABEL = {
@@ -148,12 +150,16 @@ META_MARKERS = (
 )
 
 
-def _llm_json(prompt: str, num: int = 300) -> Optional[str]:
-    """强制 JSON 输出，只取 answer 字段；解析失败或含自述句则返回 None。"""
+def _llm_json(prompt: str, num: int = 320) -> Optional[str]:
+    """强制 JSON 输出，只取 answer 字段；记录 token 数与耗时供审计（D7）。"""
+    global _LAST_META
+    _LAST_META = {"mode": "llm", "tokens": 0, "elapsed_ms": 0}
     cfg = core.CONFIG.get("llm", {})
     if not cfg.get("enabled"):
+        _LAST_META["mode"] = "disabled"
         return None
     base = cfg["base_url"].rstrip("/")
+    t0 = time.time()
     try:
         body = json.dumps({
             "model": cfg["model"], "prompt": prompt, "stream": False,
@@ -163,16 +169,18 @@ def _llm_json(prompt: str, num: int = 300) -> Optional[str]:
         req = urllib.request.Request(base + "/api/generate", data=body, method="POST")
         req.add_header("Content-Type", "application/json")
         with urllib.request.urlopen(req, timeout=min(cfg.get("timeout", 120), 120)) as resp:
-            raw = json.loads(resp.read()).get("response", "")
-        data = json.loads(raw)
+            outer = json.loads(resp.read())
+        _LAST_META["tokens"] = int(outer.get("eval_count", 0) or 0)
+        raw = outer.get("response", "")
+        data = json.loads(raw) if raw.strip().startswith("{") else {}
         answer = str(data.get("answer", "")).strip()
-        if len(answer) < 15:
-            return None
-        if any(m in answer for m in META_MARKERS):
+        if len(answer) < 15 or any(m in answer for m in META_MARKERS):
             return None
         return answer
     except Exception:  # noqa: BLE001
         return None
+    finally:
+        _LAST_META["elapsed_ms"] = int((time.time() - t0) * 1000)
 
 
 def _strip_thinking(text: str) -> str:
@@ -392,7 +400,52 @@ def ai_answer(ticket_id: str, actor: str) -> Dict[str, Any]:
         )
     elapsed_ms = int((time.time() - started) * 1000)
     core.audit("ticket.ai_answer", actor, "student",
-               {"id": ticket_id, "mode": mode, "hits": len(evidence), "elapsed_ms": elapsed_ms})
+               {"id": ticket_id, "mode": mode, "hits": len(evidence),
+                "elapsed_ms": elapsed_ms, "tokens": _LAST_META.get("tokens", 0)})
     return {"answer": answer, "mode": mode, "evidence": evidence,
             "elapsed_ms": elapsed_ms,
             "note": "这是根据课程材料的自动回答，最终以助教回复为准。"}
+
+
+def ai_followup(ticket_id: str, actor: str, question: str) -> Dict[str, Any]:
+    """学生对同一条求助继续追问（D6）。仍只查课程内容。"""
+    started = time.time()
+    data = load()
+    t = data.get(ticket_id)
+    if not t:
+        raise KeyError(ticket_id)
+    meta = core.load_users().get(actor, {})
+    sid = str(meta.get("student_id", "")).strip() or actor
+    if t.get("student_id") != sid:
+        raise PermissionError("只能对自己的求助提问")
+
+    question = (question or "").strip()
+    if len(question) < 4:
+        raise ValueError("问题太短，多写几个字")
+
+    hits = kb.search(f"{t.get('course','')} {question}", 8, scope="course")
+    evidence = []
+    for h in hits:
+        body = _prose(h.get("text") or "")
+        if body:
+            evidence.append({"heading": h.get("heading", ""), "path": h.get("path", ""), "text": body})
+            break
+
+    if not evidence:
+        answer = ("这个问题在课程资料里没找到相关内容，我不能编。\n"
+                  "建议把老师讲这一段时的原话或题目拍照发给我，我再帮你对一下。")
+        mode = "guidance"
+    else:
+        prompt = (f"材料：{evidence[0]['text'][:600]}\n学生追问：{question}\n"
+                  '只输出一个 JSON：{"answer": "用材料内容直接回答，2 到 3 句话"}')
+        answer = _llm_json(prompt)
+        mode = "llm" if answer else "rule"
+        if not answer:
+            answer = f"材料里这一句可能有用：{evidence[0]['text'][:120]}\n还不对的话，把题目发我。"
+
+    elapsed_ms = int((time.time() - started) * 1000)
+    core.append_event("ticket.followup", {"id": ticket_id, "mode": mode}, actor)
+    core.audit("ticket.ai_followup", actor, "student",
+               {"id": ticket_id, "mode": mode, "elapsed_ms": elapsed_ms, "tokens": _LAST_META.get("tokens", 0)})
+    return {"answer": answer, "mode": mode, "evidence": evidence,
+            "elapsed_ms": elapsed_ms, "note": "自动回答，最终以助教回复为准。"}
