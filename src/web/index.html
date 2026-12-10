@@ -22,8 +22,8 @@
   nav{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap}
   nav button{border:1px solid var(--line);background:var(--card);color:var(--ink2);padding:8px 16px;border-radius:8px;cursor:pointer;font-size:14px}
   nav button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-  section.panel{display:none}
-  section.panel.on{display:block}
+  section.panel{display:none !important}
+  section.panel.on{display:block !important}
   .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px}
   .card h3{margin:0 0 10px;font-size:14px;color:var(--accent)}
   label{display:block;font-size:13px;color:var(--ink2);margin:10px 0 4px}
@@ -475,9 +475,11 @@ function applyRole(me) {
     const tab = b.dataset.tab;
     b.style.display = allowed.includes(tab) ? '' : 'none';
   });
-  const first = allowed[0];
+  const landing = { student: 'student', teacher: 'handle', reviewer: 'plan', coordinator: 'handle', admin: 'help' }[role] || allowed[0];
+  const first = allowed.includes(landing) ? landing : allowed[0];
   document.querySelectorAll('nav button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === first));
-  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'panel-' + first));
+  document.querySelectorAll('section.panel').forEach(p => p.classList.toggle('on', p.id === 'panel-' + first));
+  window.scrollTo(0, 0);
 
   const isStudent = role === 'student';
   document.querySelectorAll('.help-teacher').forEach(el => el.style.display = isStudent ? 'none' : 'block');
@@ -927,6 +929,7 @@ document.querySelectorAll('nav button').forEach(b => {
     if (b.dataset.tab === 'myplan') loadMyPlans();
     if (b.dataset.tab === 'refdoc') searchRefdoc();
     if (b.dataset.tab === 'kb') { loadGraphStats(); loadWiki(); loadCourses(); loadDevlog(); }
+    window.scrollTo(0, 0);
   };
 });
 
