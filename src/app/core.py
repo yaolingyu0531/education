@@ -58,27 +58,42 @@ def users_path() -> str:
 
 def load_users() -> Dict[str, Dict[str, Any]]:
     path = users_path()
+    seed = {
+        "admin": {"role": "admin", "name": "系统管理员", "password": "admin123"},
+        "coordinator": {"role": "coordinator", "name": "学习服务主任（顾明岚）", "password": "coord123"},
+        "teacher": {"role": "teacher", "name": "助教（林亦舟）", "password": "teacher123"},
+        "reviewer": {"role": "reviewer", "name": "教学负责人（唐映秋）", "password": "review123"},
+        "student": {"role": "student", "name": "学生（演示）", "password": "student123", "student_id": "S-042"},
+    }
+
     if not os.path.exists(path):
-        seed = {
-            "admin": {"role": "admin", "name": "系统管理员", "password": "admin123"},
-            "coordinator": {"role": "coordinator", "name": "产教融合负责人（顾明岚）", "password": "coord123"},
-            "teacher": {"role": "teacher", "name": "实习指导教师（林亦舟）", "password": "teacher123"},
-            "reviewer": {"role": "reviewer", "name": "教学质量负责人（傅景）", "password": "review123"},
-            "student": {"role": "student", "name": "学生（演示）", "password": "student123"},
-        }
-        data = {}
+        data: Dict[str, Dict[str, Any]] = {}
         for user, meta in seed.items():
             data[user] = {
                 "role": meta["role"],
-                "name": meta["name"],
+                "name": meta.get("name", ""),
+                "student_id": meta.get("student_id", ""),
                 "credential": hash_password(meta["password"]),
                 "created_at": now(),
             }
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(data, fh, ensure_ascii=False, indent=2)
+
     with open(path, "r", encoding="utf-8") as fh:
-        return json.load(fh)
+        data = json.load(fh)
+
+    # 迁移：老文件缺 name / student_id，按种子补齐（不动口令）
+    changed = False
+    for user, meta in seed.items():
+        if user in data:
+            for field in ("name", "student_id"):
+                if meta.get(field) and data[user].get(field) != meta[field]:
+                    data[user][field] = meta[field]
+                    changed = True
+    if changed:
+        save_users(data)
+    return data
 
 
 def save_users(users: Dict[str, Dict[str, Any]]) -> None:
