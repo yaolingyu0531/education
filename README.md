@@ -43,7 +43,7 @@ docker build -t learning-support-mvp . && docker run -p 8010:8010 learning-suppo
 ## 测试方法
 
 ```bash
-.venv/Scripts/python tests/harness.py          # 19 组 53 条断言
+.venv/Scripts/python tests/harness.py          # 20 组 56 条断言
 ```
 
 覆盖：健康检查、登录鉴权、检索、建议生成、红线拦截、本人签核禁止、越权拒绝、审计链、篡改检测、
@@ -78,7 +78,7 @@ Agent 工具调用、CSV 导出。详见 [`docs/测试工具使用报告.md`](do
 | --- | --- |
 | 代码文件 | 17 个（`src/app` 5 个模块含 Agent + 前端 + 脚本 + 测试） |
 | 代码行数 | 2,270 行（Python 1,561 ＋ 前端 455） |
-| 端到端测试 | 19 组 / 53 条断言，全部通过 |
+| 端到端测试 | 20 组 / 56 条断言，全部通过 |
 | 技术栈 | FastAPI + uvicorn ＋ BM25 检索 ＋ 知识图谱 ＋ 分层权限 ＋ 审计链 |
 
 ```bash
@@ -147,7 +147,7 @@ education/
 | [`docs/CI配置.md`](docs/CI配置.md) | GitHub Actions 配置模板（写 workflow 需令牌带 workflow 权限） |
 | [`docs/Agent调用记录.md`](docs/Agent调用记录.md) | 真实调用留档：mode=llm、4 步 trace、耗时与复现命令 |
 | [`docs/f25015439童天瑜-ollama本地部署.docx`](docs/f25015439童天瑜-ollama本地部署.docx) | 课程作业：Ollama 本地部署报告（环境、安装、四张截图、问题排查） |
-| [`docs/测试工具使用报告.md`](docs/测试工具使用报告.md) | 自研 harness：19 组 53 条断言、覆盖矩阵、真实输出 |
+| [`docs/测试工具使用报告.md`](docs/测试工具使用报告.md) | 自研 harness：20 组 56 条断言、覆盖矩阵、真实输出 |
 | [`PROMPT-智能体开发.md`](PROMPT-智能体开发.md) | 编码提示词：元规则、事实清单、技术栈、权限分层与红线 |
 | [`docs/discovery-report.md`](docs/discovery-report.md) | 业务需求发现：36 项调查覆盖 35 项，6 条候选需求 |
 | [`docs/实习管理与教学改进-业务挖掘报告.md`](docs/实习管理与教学改进-业务挖掘报告.md) | 触发事件、机会清单、硬边界与验收门槛 |
