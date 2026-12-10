@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from . import advice as advice_mod
 from . import agent as agent_mod
+from . import tickets as tickets_mod
 from . import core, kb
 
 app = FastAPI(title="学习支持与辅导协作 MVP", version=core.CONFIG["service"]["version"])
@@ -82,6 +83,17 @@ def me(user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
     return {"username": user["user"], "role": user["role"], "name": meta.get("name", ""),
             "student_id": meta.get("student_id", ""),
             "permissions": core.permissions_of(user["role"])}
+
+
+class TicketIn(BaseModel):
+    course: str = Field(min_length=1, max_length=60)
+    topic: str = Field(min_length=1, max_length=80)
+    detail: str = Field(min_length=1, max_length=1000)
+    student_id: str = ""
+
+
+class TicketReplyIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
 
 
 @app.get("/health")
@@ -206,6 +218,61 @@ def my_requests(user: Dict[str, Any] = Depends(require("self:read"))) -> Dict[st
                 else ("需要补充具体描述" if r["status"] == "blocked" else "助教正在确认"),
     } for r in rows]
     return {"student": sid, "count": len(items), "items": items}
+
+
+@app.post("/tickets")
+def ticket_create(body: TicketIn, user: Dict[str, Any] = Depends(require("ticket:create"))) -> Dict[str, Any]:
+    try:
+        return tickets_mod.create(user["user"], body.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"error": "invalid_ticket", "message": str(exc)})
+
+
+@app.get("/tickets")
+def ticket_list(user: Dict[str, Any] = Depends(require("ticket:read"))) -> Dict[str, Any]:
+    meta = core.load_users().get(user["user"], {})
+    items = tickets_mod.list_for(user["user"], user["role"], meta.get("student_id", ""))
+    return {"count": len(items), "items": items}
+
+
+@app.get("/tickets/{tid}")
+def ticket_get(tid: str, user: Dict[str, Any] = Depends(require("ticket:read"))) -> Dict[str, Any]:
+    meta = core.load_users().get(user["user"], {})
+    try:
+        return tickets_mod.get(tid, user["user"], user["role"], meta.get("student_id", ""))
+    except KeyError:
+        raise HTTPException(status_code=404, detail={"error": "not_found", "message": "求助单不存在"})
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail={"error": "forbidden", "message": str(exc)})
+
+
+@app.post("/tickets/{tid}/reply")
+def ticket_reply(tid: str, body: TicketReplyIn,
+                 user: Dict[str, Any] = Depends(require("ticket:reply"))) -> Dict[str, Any]:
+    try:
+        return tickets_mod.reply(tid, user["user"], body.text)
+    except KeyError:
+        raise HTTPException(status_code=404, detail={"error": "not_found", "message": "求助单不存在"})
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"error": "invalid_reply", "message": str(exc)})
+
+
+@app.post("/tickets/{tid}/ai_suggest")
+def ticket_ai_suggest(tid: str, user: Dict[str, Any] = Depends(require("ticket:ai"))) -> Dict[str, Any]:
+    try:
+        return tickets_mod.ai_suggest(tid, user["user"])
+    except KeyError:
+        raise HTTPException(status_code=404, detail={"error": "not_found", "message": "求助单不存在"})
+
+
+@app.post("/tickets/{tid}/ai_answer")
+def ticket_ai_answer(tid: str, user: Dict[str, Any] = Depends(require("ticket:ai"))) -> Dict[str, Any]:
+    try:
+        return tickets_mod.ai_answer(tid, user["user"])
+    except KeyError:
+        raise HTTPException(status_code=404, detail={"error": "not_found", "message": "求助单不存在"})
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail={"error": "forbidden", "message": str(exc)})
 
 
 @app.get("/audit")
