@@ -80,6 +80,7 @@ def login(body: LoginIn) -> Dict[str, Any]:
 def me(user: Dict[str, Any] = Depends(current_user)) -> Dict[str, Any]:
     meta = core.load_users().get(user["user"], {})
     return {"username": user["user"], "role": user["role"], "name": meta.get("name", ""),
+            "student_id": meta.get("student_id", ""),
             "permissions": core.permissions_of(user["role"])}
 
 
@@ -189,6 +190,21 @@ def export_advice(user: Dict[str, Any] = Depends(require("export"))):
     return Response(content=buf.getvalue().encode("utf-8-sig"),
                     media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": 'attachment; filename="advice.csv"'})
+
+
+@app.get("/my/requests")
+def my_requests(user: Dict[str, Any] = Depends(require("self:read"))) -> Dict[str, Any]:
+    """学生端：只返回自己的求助记录，且不暴露他人信息与内部置信度。"""
+    meta = core.load_users().get(user["user"], {})
+    sid = meta.get("student_id", "")
+    rows = [r for r in advice_mod.export_rows() if sid and r["student"] == sid]
+    items = [{
+        "id": r["id"], "course": r["course"], "task": r["task"],
+        "status": r["status"], "updated": "",
+        "next": "助教已收到，正在跟进" if r["status"] in ("pending_confirmation", "approved")
+                else ("需要补充具体描述" if r["status"] == "blocked" else "助教正在确认"),
+    } for r in rows]
+    return {"student": sid, "count": len(items), "items": items}
 
 
 @app.get("/audit")
