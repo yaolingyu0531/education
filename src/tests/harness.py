@@ -82,8 +82,8 @@ def main():
     check("质量负责人角色", r_reviewer == "reviewer")
     check("令牌互不相同", len({t_teacher, t_reviewer, t_student, t_admin}) == 4)
 
-    print("[3] 检索：换岗错发相关依据")
-    status, hits = request("GET", "/kb/search?q=" + urllib.parse.quote("换岗 反馈 发错 旧导师"), t_teacher)
+    print("[3] 检索：连续求助与换助教相关依据")
+    status, hits = request("GET", "/kb/search?q=" + urllib.parse.quote("连续求助 漏接 换助教 交接"), t_teacher)
     check("检索 200", status == 200)
     check("返回命中", bool(hits and hits.get("hits")), str(hits)[:120])
     if hits and hits.get("hits"):
