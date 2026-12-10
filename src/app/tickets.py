@@ -154,34 +154,87 @@ def _llm(prompt: str, num: int = 260) -> Optional[str]:
 
 
 def ai_suggest(ticket_id: str, actor: str) -> Dict[str, Any]:
-    """教师侧：AI 给一条处理建议草稿（不直接发给学生）。"""
+    """教师侧：给一条可直接改用的处理建议（含事实复述、分步动作、跟进时点）。"""
     data = load()
     t = data.get(ticket_id)
     if not t:
         raise KeyError(ticket_id)
 
-    draft = advice_mod.draft(actor, {
-        "student": t.get("student_id", ""),
-        "course": t.get("course", ""),
-        "task": t.get("topic", ""),
-        "observations": [t.get("detail", "")],
+    course, topic, detail = t.get("course", ""), t.get("topic", ""), t.get("detail", "")
+    query = " ".join(x for x in (course, topic, detail) if x)
+    hits = kb.search(query, 3, scope="all")
+    def _clean(text: str) -> str:
+        lines = []
+        for line in (text or "").splitlines():
+            t = line.strip()
+            if not t or t.startswith(("#", "|", "-", ">", "*", "```")):
+                continue
+            if t.count("|") >= 1 or set(t) <= set("-| "):
+                continue
+            lines.append(re.sub(r"[`*]", "", t))
+        return re.sub(r"\s+", " ", " ".join(lines)).strip()
+
+    # 只用真正提到课程/问题关键词的段落，避免引到无关材料
+    keys = [k for k in (course.strip(), topic.strip()) if len(k) >= 2]
+    keys += [k for k in re.findall(r"[\u4e00-\u9fa5]{2,}", topic) if len(k) >= 2]
+
+    evidence = []
+    for h in hits:
+        body = _clean(h.get("text") or "")
+        if len(body) < 24:
+            continue
+        blob = f"{h.get('heading','')} {body}"
+        if any(k in blob for k in keys):
+            evidence.append({"heading": h.get("heading", ""), "path": h.get("path", ""),
+                             "text": body[:140]})
+
+    draft_info = advice_mod.draft(actor, {
+        "student": t.get("student_id", ""), "course": course, "task": topic,
+        "observations": [detail],
     })
-    lines = []
-    for s in (draft.get("suggestions") or [])[:3]:
-        lines.append(s.get("action", ""))
-    answer = "\n".join(lines).strip()
+    actions = [x.get("action", "") for x in (draft_info.get("suggestions") or [])][:3]
+
+    # 有模型：让模型写成可发的三段式；没模型：用模板拼，内容同样具体
+    prompt = (
+        "你在帮课程助教写回复学生的消息。要求：\n"
+        "1) 第一段复述你看到的经过，不加评价；\n"
+        "2) 第二段给 2-3 个具体动作，写清看哪份材料、做哪一步、做到什么程度；\n"
+        "3) 第三段说明什么时候再来找你，以及需要学生补充什么。\n"
+        "不要出现分数、排名、能力判断。总字数 200 字以内。\n"
+        f"课程：{course}\n问题：{topic}\n经过：{detail}\n"
+        f"可用材料：{'；'.join(e['text'] for e in evidence)[:500]}\n"
+        f"参考动作：{'；'.join(actions)}\n只输出正文。"
+    )
+    answer = _llm(prompt, num=320)
+    mode = "llm" if answer else "rule"
+
     if not answer:
-        answer = "信息还不够，建议先向学生确认：哪一天、想做什么、卡在哪里。"
+        asked = detail.rstrip("。. ")
+        steps = [
+            "先定位卡点：让学生指出具体是哪一句/哪一步看不懂（是定义、是推导，还是不会套公式）。",
+            f"给最小例子：围绕「{topic}」挑一道最简单的同类题，示范一遍，再让学生照着做一遍。",
+            "约定检查点：今天做完这一步，把过程和卡住的地方各写一句发回来，24 小时内给答复。",
+        ]
+        if evidence:
+            e0 = evidence[0]
+            steps.insert(2, f"指定材料：先看《{e0['heading'] or e0['path']}》里的相关段落（{e0['text'][:60]}…）。")
+        answer = (
+            f"我看了你的情况：{asked}。\n\n"
+            + "\n".join(f"{i}. {x}" for i, x in enumerate(steps, 1))
+            + f"\n\n一共 {len(steps)} 步，今天先做前两步；做完把结果发我，我按第 {len(steps)} 步的时间点回你。"
+        )
+
     now = core.now()
     t["ai_draft"] = answer
-    t["ai_used"] = bool(draft.get("suggestions"))
+    t["ai_used"] = True
     t["updated_at"] = now
     t.setdefault("history", []).append({"at": now, "by": actor, "action": "ai_suggest"})
     data[ticket_id] = t
     save(data)
-    core.audit("ticket.ai_suggest", actor, "", {"id": ticket_id, "used": t["ai_used"]})
-    return {"draft": answer, "status": draft.get("status"),
-            "citations": draft.get("citations", {}), "blockers": draft.get("blockers", [])}
+    core.audit("ticket.ai_suggest", actor, "", {"id": ticket_id, "mode": mode})
+    return {"draft": answer, "mode": mode, "evidence": evidence,
+            "status": draft_info.get("status"), "blockers": draft_info.get("blockers", []),
+            "citations": draft_info.get("citations", {})}
 
 
 def ai_answer(ticket_id: str, actor: str) -> Dict[str, Any]:
