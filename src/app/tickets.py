@@ -9,6 +9,7 @@ import json
 import os
 import re
 import time
+import urllib.request
 import uuid
 from typing import Any, Dict, List, Optional
 
@@ -137,24 +138,104 @@ def reply(ticket_id: str, actor: str, text: str) -> Dict[str, Any]:
     return _public(t, True)
 
 
-def _llm(prompt: str, num: int = 260) -> Optional[str]:
+META_MARKERS = (
+    "我需要", "材料中", "材料原文", "材料里", "问题：", "经过：", "课程材料", "课程是",
+    "用户说", "用户是", "让我", "让我们", "首先", "关键点", "注意：", "检查材料", "思考",
+    "输出：", "要求：", "用3-4句", "只输出正文",
+)
+
+
+def _llm_json(prompt: str, num: int = 300) -> Optional[str]:
+    """强制 JSON 输出，只取 answer 字段；解析失败或含自述句则返回 None。"""
     cfg = core.CONFIG.get("llm", {})
     if not cfg.get("enabled"):
         return None
-    import urllib.request
-    body = json.dumps({"model": cfg["model"], "prompt": prompt, "stream": False,
-                       "think": False, "options": {"temperature": 0.3, "num_predict": num}}).encode()
-    req = urllib.request.Request(cfg["base_url"].rstrip("/") + "/api/generate", data=body, method="POST")
-    req.add_header("Content-Type", "application/json")
+    base = cfg["base_url"].rstrip("/")
     try:
-        with urllib.request.urlopen(req, timeout=min(cfg.get("timeout", 60), 90)) as resp:
-            return json.loads(resp.read()).get("response", "").strip() or None
+        body = json.dumps({
+            "model": cfg["model"], "prompt": prompt, "stream": False,
+            "format": "json", "think": False,
+            "options": {"temperature": 0.2, "num_predict": num},
+        }).encode()
+        req = urllib.request.Request(base + "/api/generate", data=body, method="POST")
+        req.add_header("Content-Type", "application/json")
+        with urllib.request.urlopen(req, timeout=min(cfg.get("timeout", 120), 120)) as resp:
+            raw = json.loads(resp.read()).get("response", "")
+        data = json.loads(raw)
+        answer = str(data.get("answer", "")).strip()
+        if len(answer) < 15:
+            return None
+        if any(m in answer for m in META_MARKERS):
+            return None
+        return answer
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _strip_thinking(text: str) -> str:
+    """把模型自述/推理句剔掉，只留能直接发给学生的话；洗不干净就返回空，交给规则答案。"""
+    if not text:
+        return ""
+    keep = []
+    for sent in re.split(r"(?<=[。！？\n])", text):
+        t = sent.strip()
+        if not t:
+            continue
+        if any(m in t for m in META_MARKERS):
+            continue
+        if len(t) < 8:
+            continue
+        keep.append(t)
+        if len(keep) >= 3:
+            break
+    out = "".join(keep).strip()
+    return out if len(out) >= 20 else ""
+
+
+def _llm(prompt: str, num: int = 260) -> Optional[str]:
+    """优先走 /api/chat：思考放进独立字段，content 才是答案（修 D1）。"""
+    cfg = core.CONFIG.get("llm", {})
+    if not cfg.get("enabled"):
+        return None
+
+    base = cfg["base_url"].rstrip("/")
+    payload = {
+        "model": cfg["model"],
+        "messages": [{"role": "user", "content": prompt}],
+        "stream": False,
+        "think": True,                      # 思考单独返回，不混进 content
+        "options": {"temperature": 0.3, "num_predict": max(num, 512)},
+    }
+    try:
+        body = json.dumps(payload).encode()
+        req = urllib.request.Request(base + "/api/chat", data=body, method="POST")
+        req.add_header("Content-Type", "application/json")
+        with urllib.request.urlopen(req, timeout=min(cfg.get("timeout", 120), 120)) as resp:
+            data = json.loads(resp.read())
+        answer = ((data.get("message") or {}).get("content") or "").strip()
+        answer = _strip_thinking(answer)
+        if answer:
+            return answer
+    except Exception:  # noqa: BLE001
+        pass
+
+    # 兜底：chat 不可用时退回 generate，并清理自述句
+    try:
+        body = json.dumps({
+            "model": cfg["model"], "prompt": prompt, "stream": False,
+            "think": False, "options": {"temperature": 0.3, "num_predict": num},
+        }).encode()
+        req = urllib.request.Request(base + "/api/generate", data=body, method="POST")
+        req.add_header("Content-Type", "application/json")
+        with urllib.request.urlopen(req, timeout=min(cfg.get("timeout", 120), 120)) as resp:
+            raw = json.loads(resp.read()).get("response", "")
+        return _strip_thinking(raw) or None
     except Exception:  # noqa: BLE001
         return None
 
 
 def _prose(text: str, limit: int = 160) -> str:
-    """把 markdown 片段洗成能读的散文：去掉标题符号、表格、代码围栏。"""
+    """把 markdown 片段洗成能读的散文：去掉标题符号、表格、代码围栏与示意图。"""
     out = []
     for line in (text or "").splitlines():
         t = line.strip()
@@ -162,9 +243,7 @@ def _prose(text: str, limit: int = 160) -> str:
             continue
         if t.count("|") >= 1 or set(t) <= set("-| :"):
             continue
-        if any(ch in t for ch in "│─→←┌└├"):   # ASCII 示意图/时序图
-            continue
-        if t.startswith("    ") or re.match(r"^[A-Za-z_][\w\.]*\s*[=(]", t):
+        if any(ch in t for ch in "│─→←┌└├"):
             continue
         t = re.sub(r"[`*]", "", t)
         t = re.sub(r"\s+", " ", t).strip()
@@ -175,12 +254,9 @@ def _prose(text: str, limit: int = 160) -> str:
             break
     joined = " ".join(out)
     if len(joined) < 8:
-        # 兜底：整段只剩示意图时，去掉图线后保住说明文字
-        raw = re.sub(r"[│─→←┌└├|`*]", " ", text or "")
+        raw = re.sub(r"[│─→←┌└├|`*#]", " ", text or "")
         raw = " ".join(l.strip() for l in raw.splitlines() if l.strip())
-        raw = re.sub(r"\s+", " ", raw).strip()
-        joined = raw[:limit]
-    # 只取前两句，避免一口气贴一整节
+        joined = re.sub(r"\s+", " ", raw).strip()[:limit]
     parts = re.split(r"(?<=[。！？])", joined)
     return "".join(parts[:2])[:limit].strip()
 
@@ -267,7 +343,11 @@ def ai_answer(ticket_id: str, actor: str) -> Dict[str, Any]:
     fallback = None
     for h in hits:                      # 已按 BM25 排序
         body = _prose(h.get("text") or "")
+        heading = h.get("heading", "") or ""
         if not body:
+            continue
+        # 文档标题段（正文短且标题像文档名）不作为证据
+        if len(body) < 40 and ("讲义" in heading or "课程" in heading and len(heading) > 12):
             continue
         hs, bs = _scores(h)
         if hs > 0:
@@ -293,13 +373,11 @@ def ai_answer(ticket_id: str, actor: str) -> Dict[str, Any]:
                 "note": note}
 
     prompt = (
-        "你是课程助教。只用下面提供的课程材料回答学生，材料没写的不要编。\n"
-        "如果材料不足以回答，就直说“材料里没有讲到这部分”。\n"
-        f"课程：{course}\n问题：{topic}\n经过：{detail}\n"
-        f"课程材料：{'；'.join(e['text'] for e in evidence)[:700]}\n"
-        "用 3-4 句话回答，语气平和，不下结论。只输出正文。"
+        f"材料：{'; '.join(e['text'] for e in evidence)[:600]}\n"
+        f"学生问题：{topic}\n"
+        '只输出一个 JSON：{"answer": "用材料里的内容直接回答，2 到 3 句话"}'
     )
-    answer = _llm(prompt, num=300)
+    answer = _llm_json(prompt, num=320)
     mode = "llm" if answer else "rule"
     if not answer:
         first = evidence[0]["text"]
