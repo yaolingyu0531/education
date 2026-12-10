@@ -23,7 +23,7 @@ DEFAULT_SRC = r"C:\Users\Lenovo\Desktop\代码集合\教育\docs"
 
 def resolve_source() -> str:
     """按优先级找业务文档：命令行参数 > 仓库内 ../docs > 本机开发路径。"""
-    for cand in (os.path.join(ROOT, "..", "docs"), DEFAULT_SRC):
+    for cand in (os.path.join(ROOT, "docs"), os.path.join(ROOT, "..", "docs"), DEFAULT_SRC):
         if os.path.isdir(cand):
             return os.path.abspath(cand)
     return DEFAULT_SRC
@@ -66,7 +66,8 @@ def chunk_docs(files):
     chunks = []
     for path in files:
         text = load_text(path)
-        name = os.path.basename(path)
+        base = core.path_of("docs")
+        name = os.path.relpath(path, base).replace("\\", "/")
         lines = text.splitlines()
         buf, heading, start = [], "", 1
         for idx, line in enumerate(lines, 1):
@@ -159,10 +160,14 @@ def main():
     dest = core.path_of("docs")
 
     copied = []
-    for name in sorted(os.listdir(src)):
-        if name.lower().endswith((".md", ".html")):
-            shutil.copy2(os.path.join(src, name), os.path.join(dest, name))
-            copied.append(os.path.join(dest, name))
+    for root_dir, _dirs, names in os.walk(src):
+        for name in sorted(names):
+            if name.lower().endswith((".md", ".html")):
+                rel = os.path.relpath(os.path.join(root_dir, name), src)
+                target = os.path.join(dest, rel)
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                shutil.copy2(os.path.join(root_dir, name), target)
+                copied.append(target)
     print(f"已复制 {len(copied)} 个文档到 {dest}")
 
     chunks = chunk_docs(copied)
