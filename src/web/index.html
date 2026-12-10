@@ -1152,7 +1152,21 @@ function refreshAll() {
 }
 function doSearchByDefault() { $('#q').value = '极限'; doSearch(); }
 
+// 演示用：?as=student / ?as=teacher 自动登录对应演示账号
+async function demoAutoLogin(who) {
+  const cred = who === 'student'
+    ? { username: 'student', password: 'student123' }
+    : { username: 'teacher', password: 'teacher123' };
+  try {
+    const r = await api('/auth/login', { method: 'POST', body: JSON.stringify(cred) });
+    TOKEN = r.token; localStorage.setItem('token', TOKEN);
+    await loadMe(); show('app'); refreshAll();
+  } catch (e) { show('login'); }
+}
+
 (async () => {
+  const demoAs = new URLSearchParams(location.search).get('as');
+  if (!TOKEN && demoAs) { await demoAutoLogin(demoAs); return; }
   if (TOKEN) {
     try { await loadMe(); show('app'); refreshAll(); } catch { TOKEN = ''; localStorage.removeItem('token'); show('login'); }
   } else { show('login'); }
