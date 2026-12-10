@@ -228,6 +228,16 @@ def main():
     check("裸 id 可访问图谱", status == 200 and bare.get("found"), str(status))
     check("两种写法结果一致", len(bare.get("nodes", [])) == len(pref.get("nodes", [])), f"{len(bare.get('nodes', []))} vs {len(pref.get('nodes', []))}")
 
+    print("[19] 令牌健壮性：无状态签名（多实例部署必需）")
+    status, body = request("POST", "/auth/login", None,
+                           {"username": "teacher", "password": "teacher123"})
+    tok = (body or {}).get("token", "") if isinstance(body, dict) else ""
+    check("令牌为两段式签名结构", tok.count(".") == 1 and len(tok) > 60, str(len(tok)))
+    check("合法令牌可用", request("GET", "/me", tok)[0] == 200, "")
+    tampered = tok[:-3] + ("abc" if not tok.endswith("abc") else "xyz")
+    check("篡改签名被拒（401）", request("GET", "/me", tampered)[0] == 401, "")
+    check("空令牌被拒（401）", request("GET", "/me")[0] == 401, "")
+
     total = len(PASS) + len(FAIL)
     print(f"\n{'='*52}\n通过 {len(PASS)}/{total}")
     if FAIL:
