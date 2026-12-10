@@ -109,12 +109,25 @@
   <!-- 主体 -->
   <div id="app" style="display:none">
     <nav>
+      <button data-tab="student" data-roles="student">我的求助</button>
       <button data-tab="search" class="on">求助检索</button>
       <button data-tab="wiki">知识图谱</button>
       <button data-tab="advice">辅导建议</button>
       <button data-tab="agent">Agent 协作</button>
       <button data-tab="audit">审计</button>
     </nav>
+
+    <section class="panel" id="panel-student">
+      <div class="card">
+        <h3>我的求助</h3>
+        <div class="hint">这里只显示你自己的求助记录，以及助教当前的跟进状态。</div>
+        <table id="myTable">
+          <thead><tr><th>课程</th><th>学习环节</th><th>状态</th><th>跟进</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="empty" id="myEmpty" style="display:none">还没有求助记录。在课程群里提问后，助教会在这里跟进。</div>
+      </div>
+    </section>
 
     <section class="panel on" id="panel-search">
       <div class="card">
@@ -225,6 +238,50 @@ if (IS_FILE) {
   document.body.appendChild(b);
 }
 
+function applyRole(me) {
+  const role = (ME && ME.role) || 'student';
+  const allowed = {
+    student: ['student', 'search'],
+    teacher: ['search', 'advice', 'agent'],
+    reviewer: ['advice', 'audit'],
+    coordinator: ['search', 'advice', 'agent', 'audit'],
+    admin: ['student', 'search', 'wiki', 'advice', 'agent', 'audit'],
+  }[role] || ['search'];
+
+  document.querySelectorAll('nav button[data-tab]').forEach(b => {
+    const tab = b.dataset.tab;
+    b.style.display = allowed.includes(tab) ? '' : 'none';
+  });
+  const first = allowed[0];
+  document.querySelectorAll('nav button[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === first));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'panel-' + first));
+
+  if (role === 'student') loadMyRequests();
+  else if (allowed.includes('advice')) loadAdviceList();
+  if (allowed.includes('audit')) { loadAudit(); }
+  if (allowed.includes('wiki')) loadWiki();
+}
+
+async function loadMyRequests() {
+  try {
+    const r = await api('/my/requests');
+    const tb = $('#myTable').querySelector('tbody');
+    tb.innerHTML = '';
+    (r.items || []).slice(0, 20).forEach(it => {
+      const tr = document.createElement('tr');
+      const label = it.status === 'blocked' ? '<span class="pill bad">需补充描述</span>'
+        : it.status === 'approved' ? '<span class="pill ok">已受理</span>'
+        : '<span class="pill warn">处理中</span>';
+      tr.innerHTML = `<td>${esc(it.course || '—')}</td><td>${esc(it.task || '—')}</td><td>${label}</td><td>${esc(it.next || '')}</td>`;
+      tb.appendChild(tr);
+    });
+    $('#myEmpty').style.display = (r.items || []).length ? 'none' : 'block';
+  } catch (e) {
+    $('#myEmpty').style.display = 'block';
+    $('#myEmpty').textContent = '加载失败：' + e.message;
+  }
+}
+
 function show(view) {
   $('#loginView').style.display = view === 'login' ? 'block' : 'none';
   $('#app').style.display = view === 'app' ? 'block' : 'none';
@@ -233,6 +290,7 @@ function show(view) {
 
 async function loadMe() {
   ME = await api('/me');
+  applyRole(ME);
   $('#who').innerHTML = `${ME.name || ME.username} <span class="badge">${ME.role}</span>`;
   try {
     const s = await api('/llm/status');
@@ -471,7 +529,16 @@ $('#agentBtn').onclick = async () => {
 
 // ---------------- 工具
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-function refreshAll() { doSearchByDefault(); loadAdviceList(); loadWiki(); loadAudit(); }
+function refreshAll() {
+  // 只加载当前角色有权限的内容，避免学生端刷出一堆 403
+  const role = (ME && ME.role) || 'student';
+  const can = (x) => (ME && ME.permissions || []).includes(x);
+  doSearchByDefault();
+  if (role === 'student') { loadMyRequests(); return; }
+  if (can('advice:read')) loadAdviceList();
+  if (can('graph:read') && role !== 'teacher') loadWiki();
+  if (can('audit:read')) loadAudit();
+}
 function doSearchByDefault() { $('#q').value = '连续求助 漏接 换助教 交接'; doSearch(); }
 
 (async () => {
