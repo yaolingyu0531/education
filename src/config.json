@@ -59,7 +59,8 @@
       ],
       "student": [
         "kb:search",
-        "graph:read"
+        "graph:read",
+        "self:read"
       ]
     },
     "deny": {
