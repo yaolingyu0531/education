@@ -174,15 +174,35 @@ def load_graph() -> Graph:
     return _GRAPH
 
 
-def search(query: str, k: int = 6) -> List[Dict[str, Any]]:
+def _is_core(path: str) -> bool:
+    """核心材料：case/ 下的场景文档（结论型、可验收）；其余一律算参考资料。"""
+    return str(path or "").startswith("case/")
+
+
+def search(query: str, k: int = 6, scope: str = "core") -> List[Dict[str, Any]]:
+    """scope=core 只检索案例核心材料；scope=reference 只检索长篇参考资料；scope=all 全量。"""
     load_index()
     assert _BM25 is not None
-    return [{"score": s, **doc} for s, doc in _BM25.search(query, k)]
+    hits = [{"score": s, **doc} for s, doc in _BM25.search(query, max(k * 4, 24))]
+    if scope == "core":
+        hits = [h for h in hits if _is_core(h.get("path", ""))]
+    elif scope == "reference":
+        hits = [h for h in hits if not _is_core(h.get("path", ""))]
+    return hits[:k]
 
 
 def retrieve_context(query: str, k: int = 4) -> Dict[str, Any]:
     """检索 + 图谱一轮扩散，作为建议生成的证据包。"""
-    chunks = search(query, k)
+    # 案例材料是结论，长篇材料才有证据编号：先取案例，再补事实来源
+    chunks = search(query, k, scope="core")
+    if not chunks:
+        chunks = search(query, k, scope="all")
+    if not any(c.get("facts") for c in chunks):
+        ev = search(query, 4, scope="reference")
+        for c in ev:
+            if c.get("facts"):
+                chunks = chunks + [c]
+                break
     graph = load_graph()
     fact_ids: List[str] = []
     for c in chunks:
