@@ -472,6 +472,18 @@ async function submitTicket() {
   } catch (e) { $('#tkErr').textContent = '提交失败：' + e.message; }
 }
 
+async function askFollowup(tid) {
+  const q = (document.getElementById('fu-' + tid).value || '').trim();
+  const out = document.getElementById('fu-out-' + tid);
+  if (q.length < 4) { out.innerHTML = '<div class="err">多写几个字，方便助教和我理解。</div>'; return; }
+  out.innerHTML = '<div class="hint">正在看资料…</div>';
+  try {
+    const r = await api('/tickets/' + tid + '/ai_followup', { method: 'POST', body: JSON.stringify({ question: q }) });
+    out.innerHTML = `<div class="acc-tip" style="margin-top:8px">${esc(r.answer)}
+      <div class="hint">${r.mode === 'llm' ? '模型回答' : '规则回答'} · 用时 ${(r.elapsed_ms/1000).toFixed(1)}s</div></div>`;
+  } catch (e) { out.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
+}
+
 async function loadMyTickets() {
   try {
     const r = await api('/tickets?limit=50');
@@ -504,7 +516,12 @@ async function askAI(tid) {
     if (box) box.innerHTML = `<div class="card" style="margin-top:10px;background:#f7faf4">
       <b>AI 的回答</b>${r.mode === 'rule' ? '<span class="pill info">规则回答</span>' : '<span class="pill ok">模型回答</span>'}
       <div style="margin-top:6px">${esc(r.answer)}</div>
-      <div class="hint">${esc(r.note || '')}${r.elapsed_ms ? ' · 用时 ' + (r.elapsed_ms/1000).toFixed(1) + 's' : ''}</div></div>`;
+      <div class="hint">${esc(r.note || '')}${r.elapsed_ms ? ' · 用时 ' + (r.elapsed_ms/1000).toFixed(1) + 's' : ''}</div>
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <input id="fu-${tid}" placeholder="还没懂？接着问一句" style="flex:1">
+        <button class="btn ghost" onclick="askFollowup('${tid}')">继续问</button>
+      </div>
+      <div id="fu-out-${tid}"></div></div>`;
   } catch (e) { clearInterval(timer); if (box) box.innerHTML = '<div class="err">AI 暂时不可用：' + esc(e.message) + '</div>'; }
 }
 
