@@ -449,3 +449,24 @@ def ai_followup(ticket_id: str, actor: str, question: str) -> Dict[str, Any]:
                {"id": ticket_id, "mode": mode, "elapsed_ms": elapsed_ms, "tokens": _LAST_META.get("tokens", 0)})
     return {"answer": answer, "mode": mode, "evidence": evidence,
             "elapsed_ms": elapsed_ms, "note": "自动回答，最终以助教回复为准。"}
+
+
+def search(actor: str, role: str, q: str, limit: int = 20) -> Dict[str, Any]:
+    """按关键词检索求助记录（学生看自己的，教师/复核看全部）。"""
+    q = (q or "").strip()
+    data = load()
+    items = sorted(data.values(), key=lambda x: x.get("created_at", ""), reverse=True)
+    if role == "student":
+        meta = core.load_users().get(actor, {})
+        sid = str(meta.get("student_id", "")).strip() or actor
+        items = [t for t in items if t.get("student_id") == sid]
+    if q:
+        def hit(t):
+            blob = " ".join(str(t.get(k, "")) for k in ("course", "topic", "detail", "reply", "student_id"))
+            return q.lower() in blob.lower() or any(k in blob for k in q.split())
+        items = [t for t in items if hit(t)]
+    total = len(items)
+    page = items[:limit]
+    core.audit("ticket.search", actor, role, {"q": q, "hits": total})
+    return {"query": q, "total": total, "count": len(page),
+            "items": [_public(t, role != "student") for t in page]}
