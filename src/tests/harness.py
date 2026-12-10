@@ -273,6 +273,19 @@ def main():
     check("老师不能提单（403）", request("POST", "/tickets", t_teacher,
           {"course": "x", "topic": "y", "detail": "12345678901"})[0] == 403, "")
 
+    print("[22] AI 追问与审计元数据")
+    st, tk2 = request("POST", "/tickets", t_student, {
+        "course": "高等数学 A", "topic": "极限定义", "detail": "看回放没看懂极限定义。",
+    })
+    tid2 = (tk2 or {}).get("id", "")
+    status, fu = request("POST", f"/tickets/{tid2}/ai_followup", t_student,
+                         {"question": "那左右极限不相等算不算连续？"}, timeout=300)
+    check("学生可追问", status == 200 and bool((fu or {}).get("answer")), str(fu)[:100])
+    check("追问返回耗时", (fu or {}).get("elapsed_ms", 0) >= 0, str((fu or {}).get("elapsed_ms")))
+    check("老师不能代学生追问（403）",
+          request("POST", f"/tickets/{tid2}/ai_followup", t_teacher,
+                  {"question": "我替学生问"})[0] == 403, "")
+
     total = len(PASS) + len(FAIL)
     print(f"\n{'='*52}\n通过 {len(PASS)}/{total}")
     if FAIL:
