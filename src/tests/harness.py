@@ -238,6 +238,12 @@ def main():
     check("篡改签名被拒（401）", request("GET", "/me", tampered)[0] == 401, "")
     check("空令牌被拒（401）", request("GET", "/me")[0] == 401, "")
 
+    print("[20] 学生端隔离：只能看自己的记录")
+    status, mine = request("GET", "/my/requests", t_student)
+    check("学生可看自己的求助", status == 200 and mine.get("student") == "S-042", str(mine)[:120])
+    check("只返回本人记录", all(i.get("course") for i in (mine.get("items") or [])) if mine else False, "")
+    check("教师无权访问学生视图（403）", request("GET", "/my/requests", t_teacher)[0] == 403, "")
+
     total = len(PASS) + len(FAIL)
     print(f"\n{'='*52}\n通过 {len(PASS)}/{total}")
     if FAIL:
