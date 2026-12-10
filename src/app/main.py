@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field
 
 from . import advice as advice_mod
@@ -94,6 +95,30 @@ class TicketIn(BaseModel):
 
 class TicketReplyIn(BaseModel):
     text: str = Field(min_length=1, max_length=1000)
+
+
+FIELD_CN = {"course": "课程", "topic": "卡在哪一步", "detail": "经过", "text": "回复内容",
+            "username": "用户名", "password": "口令", "student_id": "学生编号"}
+
+
+@app.exception_handler(RequestValidationError)
+def _validation_handler(request, exc: RequestValidationError):
+    """把 FastAPI 的英文校验错误翻成学生看得懂的提示（修 D3）。"""
+    msgs = []
+    for err in exc.errors():
+        field = err.get("loc", ["", ""])[-1]
+        name = FIELD_CN.get(str(field), "内容")
+        kind = err.get("type", "")
+        if "too_short" in kind:
+            msgs.append(f"{name}不能为空或太短")
+        elif "too_long" in kind:
+            msgs.append(f"{name}太长了，请精简一下")
+        elif "missing" in kind:
+            msgs.append(f"请填写{name}")
+        else:
+            msgs.append(f"{name}格式不对")
+    message = "；".join(dict.fromkeys(msgs)) or "输入有问题，请检查后重试"
+    return JSONResponse(status_code=422, content={"error": "invalid_input", "message": message})
 
 
 @app.get("/health")
@@ -229,10 +254,13 @@ def ticket_create(body: TicketIn, user: Dict[str, Any] = Depends(require("ticket
 
 
 @app.get("/tickets")
-def ticket_list(user: Dict[str, Any] = Depends(require("ticket:read"))) -> Dict[str, Any]:
+def ticket_list(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0),
+                user: Dict[str, Any] = Depends(require("ticket:read"))) -> Dict[str, Any]:
     meta = core.load_users().get(user["user"], {})
-    items = tickets_mod.list_for(user["user"], user["role"], meta.get("student_id", ""))
-    return {"count": len(items), "items": items}
+    page = tickets_mod.list_for(user["user"], user["role"], meta.get("student_id", ""),
+                                limit=limit, offset=offset)
+    page["count"] = len(page["items"])
+    return page
 
 
 @app.get("/tickets/{tid}")
