@@ -18,6 +18,7 @@ import urllib.request
 from typing import Any, Dict, List, Optional
 
 from . import advice as advice_mod
+from . import policy
 from . import core, kb
 
 TOOLS = [
@@ -82,12 +83,13 @@ def _run_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any]:
                           for n in nb.get("nodes", [])][:8]}
     if name == "check_redlines":
         text = str(args.get("text", ""))
-        hit = [w for w in advice_mod.SENSITIVE if w in text]
-        has_example = any(h in text for h in advice_mod.BEHAVIOR_HINTS) or bool(re.search(r"\d", text))
-        role_changed = any(h in text for h in advice_mod.ROLE_CHANGE_HINTS)
-        return {"tool": name, "sensitive": hit, "has_behavior_example": has_example,
-                "role_changed": role_changed,
-                "blocked": bool(hit) or not has_example or role_changed}
+        # 与 /advice 共用 policy.evaluate：同一输入必得同一结论（评审指出的双判断冲突）
+        verdict = policy.evaluate(text)
+        return {"tool": name, "sensitive": verdict["flags"]["sensitive"],
+                "has_behavior_example": verdict["flags"]["has_behavior"],
+                "role_changed": verdict["flags"]["role_changed"],
+                "suggested_status": verdict["status"],
+                "blocked": verdict["blocked"]}
     return {"tool": name, "error": "unknown_tool"}
 
 
