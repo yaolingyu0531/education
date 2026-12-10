@@ -164,7 +164,7 @@ def draft(actor: str, payload: Dict[str, Any]) -> Dict[str, Any]:
         model_try = _llm_suggestions(course, task, observations)
         if model_try.get("ok"):
             for s in model_try["suggestions"]:
-                link = _match_link(ctx, task or course)
+                link = _match_link(ctx, f"{task} {course}")
                 suggestions.append({
                     "action": s["action"],
                     "evidence": s["evidence"],
@@ -182,7 +182,7 @@ def draft(actor: str, payload: Dict[str, Any]) -> Dict[str, Any]:
             llm = {"used": False, "fallback": "rule",
                    "reason": model_try.get("reason", "no_valid_suggestion")}
             for idx, obs in enumerate(observations[:3], 1):
-                link = _match_link(ctx, task or course)
+                link = _match_link(ctx, f"{task} {course}")
                 suggestions.append({
                     "action": f"围绕「{task or '学习环节'}」安排针对性练习，并复核一次同类动作",
                     "evidence": obs,
