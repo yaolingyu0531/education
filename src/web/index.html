@@ -134,6 +134,7 @@
       <button data-tab="student" data-roles="student">我的求助</button>
       <button data-tab="handle" data-roles="teacher">处理求助</button>
       <button data-tab="search" class="on">求助检索</button>
+      <button data-tab="devlog">开发日志</button>
       <button data-tab="reference">参考资料</button>
       <button data-tab="wiki">Wiki</button>
       <button data-tab="graph">知识图谱</button>
@@ -171,6 +172,14 @@
         <div class="hint">返回原文出处与证据编号。</div>
       </div>
       <div id="searchOut"></div>
+    </section>
+
+    <section class="panel" id="panel-devlog">
+      <div class="card">
+        <h3>开发日志</h3>
+        <div class="hint">按文档分组，点标题展开全文；默认折叠，不占屏幕。</div>
+      </div>
+      <div id="devlogList"><div class="empty">加载中…</div></div>
     </section>
 
     <section class="panel" id="panel-reference">
@@ -426,10 +435,10 @@ function applyRole(me) {
   const role = (ME && ME.role) || 'student';
   const allowed = {
     student: ['help', 'submit', 'student', 'search'],
-    teacher: ['help', 'handle', 'search', 'reference', 'wiki', 'graph', 'advice', 'agent'],
+    teacher: ['help', 'handle', 'search', 'devlog', 'reference', 'wiki', 'graph', 'advice', 'agent'],
     reviewer: ['help', 'advice', 'audit'],
-    coordinator: ['help', 'handle', 'search', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit'],
-    admin: ['help', 'handle', 'submit', 'student', 'search', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit'],
+    coordinator: ['help', 'handle', 'search', 'devlog', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit'],
+    admin: ['help', 'handle', 'submit', 'student', 'search', 'devlog', 'reference', 'wiki', 'graph', 'advice', 'agent', 'audit'],
   }[role] || ['help', 'search'];
 
   document.querySelectorAll('nav button[data-tab]').forEach(b => {
@@ -593,6 +602,31 @@ async function sendReply(tid) {
   } catch (e) { document.getElementById('rep-err').textContent = '发送失败：' + e.message; }
 }
 
+async function loadDevlog() {
+  const box = $('#devlogList');
+  box.innerHTML = '<div class="card"><div class="empty">加载中…</div></div>';
+  try {
+    const r = await api('/kb/docs?scope=core');
+    if (!r.docs.length) { box.innerHTML = '<div class="card"><div class="empty">开发日志为空。</div></div>'; return; }
+    box.innerHTML = r.docs.map(d => `
+      <div class="card">
+        <h3>${esc(d.name)} <span class="hint">${d.count} 节 · ${d.chars} 字</span></h3>
+        ${d.sections.map((sec, i) => `
+          <div class="acc">
+            <div class="acc-head">
+              <span>${esc(sec.heading || '(开头)')} <span class="hint">第 ${sec.line} 行 · ${sec.chars} 字</span></span>
+              <span class="u">展开 ▾</span>
+            </div>
+            <div class="acc-body"><div class="snippet">${esc(sec.preview)}</div>
+              <div class="hint">这里只显示预览；全文请到仓库 docs/开发日志/ 查看。</div></div>
+          </div>`).join('')}
+      </div>`).join('');
+    document.querySelectorAll('#devlogList .acc-head').forEach(h => h.onclick = () => h.parentElement.classList.toggle('open'));
+  } catch (e) {
+    box.innerHTML = '<div class="card"><div class="err">加载失败：' + esc(e.message) + '</div></div>';
+  }
+}
+
 async function loadGraphStats() {
   try {
     const g = await api('/graph/stats');
@@ -708,6 +742,7 @@ document.querySelectorAll('nav button').forEach(b => {
     if (b.dataset.tab === 'audit') loadAudit();
     if (b.dataset.tab === 'advice') loadAdviceList();
     if (b.dataset.tab === 'graph') loadGraphStats();
+    if (b.dataset.tab === 'devlog') loadDevlog();
     if (b.dataset.tab === 'agent') { /* 首次进入不自动跑 */ }
   };
 });
@@ -733,13 +768,19 @@ async function doSearch(scope = 'core') {
         (isRef ? '换个关键词试试。' : '可到「参考资料」检索，或看使用说明里的关键词示例。') + '</div></div>';
       return;
     }
-    $(out).innerHTML = r.hits.map(h => `
-      <div class="card hit">
-        <span class="score">相关度 ${h.score}</span>
-        <b>${esc(h.heading || '(无小节)')}</b> <span class="hint">· ${esc(h.path)}${h.line ? ' : ' + h.line : ''}</span>
-        ${(h.facts || []).length ? '<div style="margin-top:4px">' + h.facts.map(f => `<span class="pill info">education-${f}</span>`).join('') + '</div>' : ''}
-        <div class="snippet">${esc((h.text || '').slice(0, 320))}</div>
+    $(out).innerHTML = `<div class="hint" style="margin:0 0 8px">命中 ${r.hits.length} 条，点标题展开</div>` + r.hits.map((h, i) => `
+      <div class="acc">
+        <div class="acc-head">
+          <span><b>${esc(h.heading || '(无小节)')}</b>
+            <span class="hint" style="margin-left:8px">${esc(h.path)}${h.line ? ' : ' + h.line : ''} · 相关度 ${h.score.toFixed(1)}</span></span>
+          <span class="u">展开 ▾</span>
+        </div>
+        <div class="acc-body">
+          ${(h.facts || []).length ? '<div style="margin-bottom:6px">' + h.facts.map(f => `<span class="pill info">education-${f}</span>`).join('') + '</div>' : ''}
+          <div class="snippet">${esc(h.text || '')}</div>
+        </div>
       </div>`).join('');
+    document.querySelectorAll(out + ' .acc-head').forEach(hd => hd.onclick = () => hd.parentElement.classList.toggle('open'));
   } catch (e) { $(out).innerHTML = `<div class="card"><div class="err">检索失败：${esc(e.message)}</div></div>`; }
 }
 
