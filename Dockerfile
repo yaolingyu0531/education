@@ -7,7 +7,7 @@
 
 # 注：基础镜像建议锁 digest（python:3.12-slim@sha256:...）。
 #     本机网络无法访问 Docker Hub 解析 digest，暂保留标签；见 docs/安全/综合项目安全报告.md
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
