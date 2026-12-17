@@ -2,6 +2,18 @@
 
 按日期倒序，只记影响交付的变更。
 
+## 2026-12-17（安全整改）
+
+按安全报告的建议落地：
+
+- 依赖锁定：新增 `src/requirements.lock`（19 个组件），Dockerfile / src/Dockerfile 改用 lock。
+- 安全策略：新增 `SECURITY.md`（报告渠道、响应时限、范围）。
+- 依赖更新：开启 vulnerability alerts 与 Dependabot security updates；新增 `.github/dependabot.yml`。
+- 密钥扫描增强：开启 validity checks 与 non-provider patterns。
+- CI 与 SAST：写好 `.github/workflows/security.yml`（pip-audit + 76 条回归）与 `codeql.yml`；当前令牌缺 workflow 权限，待推送。
+- 未完成：镜像 digest 锁定（Docker Hub 超时）、分支保护（会影响现有直推脚本，建议人工开启）。
+- 报告更新：整改记录与整改后 Scorecard 估算（3.3 → 约 6.2/10）。
+
 ## 2026-12-17（供应链安全）
 
 - 新增 `docs/安全/综合项目安全报告.md`：SBOM 清单、SCA 扫描、OpenSSF Scorecard 自评。
