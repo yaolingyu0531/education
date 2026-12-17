@@ -50,6 +50,13 @@ def _call_llm(prompt: str) -> Optional[str]:
     cfg = core.CONFIG.get("llm", {})
     if not cfg.get("enabled"):
         return None
+    try:
+        from . import llm as llm_fw
+        got = llm_fw.complete(prompt, num=200, json_mode=True)
+        if got and (got.get("text") or "").strip():
+            return got["text"]
+    except Exception:  # noqa: BLE001
+        pass
     body = json.dumps({"model": cfg["model"], "prompt": prompt, "stream": False,
                        "format": "json", "think": False,
                        "options": {"temperature": 0.1, "num_predict": 200}}).encode()
