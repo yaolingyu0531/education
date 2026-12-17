@@ -139,7 +139,7 @@
       <button data-tab="plan">学习方案</button>
       <button data-tab="kb">知识库</button>
       <button data-tab="audit">审计</button>
-    </nav>    </nav>
+    </nav>
 
     <section class="panel" id="panel-submit">
       <div class="card">
@@ -346,7 +346,6 @@
 </ol>
 <p class="acc-tip">方案是“建议”，不是强制任务；学生做不到时，以助教沟通为准。</p></div>
         </div>
-        </div>
         <div class="acc">
           <div class="acc-head"><b>知识库（就是资料总仓库）</b><span class="u">点开看怎么用 ▾</span></div>
           <div class="acc-body"><p class="acc-sum">四块内容收在一个页面：教案、图谱、Wiki、开发日志。</p><ol>
@@ -375,7 +374,8 @@
           <div class="acc-head"><b>先看这里：一分钟上手</b><span class="u">点开看怎么用 ▾</span></div>
           <div class="acc-body"><p class="acc-sum">学生用这个系统，只有两件事要做。</p><ol>
 <li><b>看我的问题有没有人管</b> → 点「我的求助」。</li>
-<li><b>查课程资料</b> → 点「课程资料」，写关键词搜。</li>
+<li><b>有问题要问</b> → 点「提交求助」，写课程和卡在哪一步。</li>
+<li><b>老师给你定的计划</b> → 点「老师的建议」。</li>
 </ol>
 <p class="acc-tip">这里没有分数、没有排名，也不会把你的事告诉家长。</p><p class="acc-tip">「问问 AI」只回答课程内容；站内那批调研材料不会被拿来当课程知识。如果没有对应课程资料，它会直接说“没有”，并告诉你怎么问助教更有效。</p></div>
         </div>
@@ -394,7 +394,6 @@
 </ol></div>
         </div>
         <div class="acc">
-          <div class="acc-head"><div class="acc">
           <div class="acc-head"><b>老师的建议（看学习计划）</b><span class="u">点开看怎么用 ▾</span></div>
           <div class="acc-body"><p class="acc-sum">老师为你定制的分周学习计划。</p><ol>
 <li>每条方案写明目标和每周任务，点标题展开。</li>
@@ -402,13 +401,14 @@
 <li>没看到内容说明老师还在草稿阶段，没发布。</li>
 </ol></div>
         </div>
-        <b>课程资料（查材料）</b><span class="u">点开看怎么用 ▾</span></div>
-          <div class="acc-body"><p class="acc-sum">跟查课本目录差不多，写关键词就能找到相关内容。</p><ol>
-<li>写关键词，比如 <code>极限定义</code>、<code>作业怎么交</code>。</li>
-<li>每条结果会写清楚出自哪份材料，方便你回去看原文。</li>
+        <div class="acc">
+          <div class="acc-head"><b>求助检索（翻自己以前的求助）</b><span class="u">点开看怎么用 ▾</span></div>
+          <div class="acc-body"><p class="acc-sum">搜你以前提交过的求助，看进度和助教的回复。</p><ol>
+<li>输入关键词，比如 <code>极限</code>、<code>卡诺图</code>。</li>
+<li>每条显示课程、状态和日期，点标题展开看原话与回复。</li>
 <li>搜不到就换个更短的词，或者直接在群里问助教。</li>
 </ol>
-<p class="acc-tip">这里只显示课程内容，不会显示其他同学的任何信息。</p></div>
+<p class="acc-tip">这里只显示你自己的记录，不会显示其他同学的任何信息。</p></div>
         </div>
         <div class="acc">
           <div class="acc-head"><b>隐私和边界（这个系统不评价你）</b><span class="u">点开看怎么用 ▾</span></div>
@@ -424,6 +424,7 @@
     </section>
 
 </main>
+  </div>
 
 <script>
 const $ = s => document.querySelector(s);
