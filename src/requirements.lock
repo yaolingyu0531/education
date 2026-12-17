@@ -1,6 +1,6 @@
-# 锁定版本（2026-12-17 在本机 Python 3.12 环境实测）
-# 安装方式：python -m pip install -r src/requirements.lock
-# 约束来源：src/requirements.txt（fastapi>=0.110,<1.0；uvicorn[standard]>=0.27,<1.0）
+# Pinned versions measured on Python 3.12, 2026-12-17.
+# Install: python -m pip install -r src/requirements.lock
+# Constraint source: src/requirements.txt (fastapi>=0.110,<1.0; uvicorn[standard]>=0.27,<1.0)
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
