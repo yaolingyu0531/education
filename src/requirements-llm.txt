@@ -1,0 +1,5 @@
+# 可选：接入 LiteLLM 模型网关（不装则自动使用原生 Ollama 调用）
+# 安装：python -m pip install -r src/requirements-llm.txt
+# 开关：config.json 里 llm.framework = auto（默认）| litellm | urllib
+#       或环境变量 LSM_LLM_FRAMEWORK=urllib 强制走原生调用
+litellm==1.114.0
