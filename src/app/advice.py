@@ -49,6 +49,13 @@ def _llm_generate(prompt: str) -> Dict[str, Any]:
     cfg = core.CONFIG.get("llm", {})
     if not cfg.get("enabled"):
         return {"used": False, "reason": "llm_disabled"}
+    try:
+        from . import llm as llm_fw
+        got = llm_fw.complete(prompt, num=512, json_mode=True)
+        if got and (got.get("text") or "").strip():
+            return {"used": True, "text": got["text"], "model": cfg["model"]}
+    except Exception:  # noqa: BLE001
+        pass
     url = cfg["base_url"].rstrip("/") + "/api/generate"
     body = json.dumps({
         "model": cfg["model"], "prompt": prompt, "stream": False,
