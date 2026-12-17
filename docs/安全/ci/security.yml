@@ -1,0 +1,50 @@
+name: security-and-tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装锁定依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r src/requirements.lock
+
+      - name: 依赖漏洞扫描（SCA / OSV）
+        run: |
+          pip install pip-audit
+          pip-audit -r src/requirements.lock
+
+      - name: 构建索引并启动服务
+        run: |
+          cd src
+          python scripts/build_index.py
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8010 > /tmp/uvicorn.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8010/health > /dev/null; then echo "service up"; break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8010/health
+
+      - name: 端到端回归（76 条断言）
+        run: |
+          cd src
+          python tests/harness.py --base http://127.0.0.1:8010
+
+      - name: 失败时打印服务日志
+        if: failure()
+        run: tail -n 80 /tmp/uvicorn.log || true
