@@ -12,8 +12,10 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 3
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 3
+# 暂不启用 github-actions 生态：仓库当前没有 .github/workflows 文件，
+# Dependabot 找不到依赖清单会直接报失败（2026-12-17 的 #github_actions 任务失败）。
+# 待 workfow 文件推送后再加回：
+#  - package-ecosystem: "github-actions"
+#    directory: "/"
+#    schedule:
+#      interval: "weekly"
