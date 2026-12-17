@@ -2,6 +2,13 @@
 
 按日期倒序，只记影响交付的变更。
 
+## 2026-12-17（启用 CI 与 CodeQL）
+
+- 推送 `.github/workflows/security.yml`：安装锁定依赖 → pip-audit（SCA）→ 构建索引 → 启动服务 → 76 条回归；首次运行 **success**。
+- 推送 `.github/workflows/codeql.yml`：Python SAST；运行 **success**。
+- 恢复 `.github/dependabot.yml` 的 github-actions 生态（之前因无 workflow 文件失败）。
+- 删除 `docs/安全/ci/` 下的 workflow 副本；README 加 CI 徽章并更新状态；安全报告与自测报告同步“已启用并通过”。
+
 ## 2026-12-17（接入 LiteLLM 可选框架）
 
 - 新增 `src/app/llm.py`：LiteLLM 适配层（成功返回 text/tokens/elapsed_ms，失败返回 None）。
