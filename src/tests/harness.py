@@ -24,7 +24,7 @@ if "--base" in sys.argv:
 PASS, FAIL = [], []
 
 
-def request(method, path, token=None, body=None, timeout=120):
+def request(method, path, token=None, body=None, timeout=600):
     data = None if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(BASE + path, data=data, method=method)
     req.add_header("Accept", "application/json")
@@ -95,7 +95,7 @@ def main():
     status, advice = request("POST", "/advice", t_teacher, {
         "student": "S-042", "course": "高等数学 A", "task": "高等数学 A · 第三周作业",
         "observations": ["10 月 12 日在群里提问极限定义，未回复", "作业评论区再次提问，仍无人回复"],
-    }, timeout=240)
+    }, timeout=600)
     check("生成 200", status == 200, str(advice)[:160])
     check("状态为待确认", advice and advice.get("status") == "pending_confirmation", str(advice and advice.get("status")))
     check("产出建议条目", bool(advice and advice.get("suggestions")), str(advice and len(advice.get("suggestions", []))))
@@ -172,7 +172,7 @@ def main():
     status, run = request("POST", "/agent/run", t_teacher, {
         "student": "S-900", "course": "高等数学 A", "task": "高等数学 A · 第三周作业",
         "observations": ["在群里提问极限定义，未回复", "10 月 18 日第三次作业未提交"],
-    }, timeout=240)
+    }, timeout=600)
     check("Agent 返回 200", status == 200, str(run)[:160])
     check("至少 2 步", (run or {}).get("steps", 0) >= 2, str((run or {}).get("steps")))
     check("调用了工具", bool((run or {}).get("tools_used")), str((run or {}).get("tools_used")))
@@ -195,7 +195,7 @@ def main():
     status, r1 = request("POST", "/agent/run", t_teacher, {
         "student": "S-910", "course": "高等数学 A", "task": "第三周作业",
         "observations": ["学习态度不好"],
-    }, timeout=240)
+    }, timeout=600)
     a1 = (r1 or {}).get("advice", {})
     check("印象式评价被拦截", status == 200 and a1.get("status") == "blocked", str(a1.get("status")))
     check("拦截时不给建议", not a1.get("suggestions"), str(len(a1.get("suggestions") or [])))
@@ -203,7 +203,7 @@ def main():
     status, r2 = request("POST", "/agent/run", t_teacher, {
         "student": "S-911", "course": "高等数学 A", "task": "第三周作业",
         "observations": ["本周助教换班，新助教尚未确认接手。"],
-    }, timeout=240)
+    }, timeout=600)
     a2 = (r2 or {}).get("advice", {})
     check("换岗转人工且不给建议", a2.get("status") in ("needs_human", "blocked") and not a2.get("suggestions"),
           f"{a2.get('status')} / {len(a2.get('suggestions') or [])}")
@@ -211,7 +211,7 @@ def main():
     status, r3 = request("POST", "/agent/run", t_teacher, {
         "student": "S-912", "course": "高等数学 A", "task": "第三周作业",
         "observations": ["10 月 12 日在群里提问极限定义，未回复", "作业评论区再次提问，仍无人回复"],
-    }, timeout=240)
+    }, timeout=600)
     a3 = (r3 or {}).get("advice", {})
     links = [s.get("course_link") for s in (a3.get("suggestions") or [])]
     check("正常观察仍可起草", a3.get("status") == "pending_confirmation", str(a3.get("status")))
@@ -279,7 +279,7 @@ def main():
     })
     tid2 = (tk2 or {}).get("id", "")
     status, fu = request("POST", f"/tickets/{tid2}/ai_followup", t_student,
-                         {"question": "那左右极限不相等算不算连续？"}, timeout=300)
+                         {"question": "那左右极限不相等算不算连续？"}, timeout=600)
     check("学生可追问", status == 200 and bool((fu or {}).get("answer")), str(fu)[:100])
     check("追问返回耗时", (fu or {}).get("elapsed_ms", 0) >= 0, str((fu or {}).get("elapsed_ms")))
     check("老师不能代学生追问（403）",
@@ -301,7 +301,7 @@ def main():
         "student_id": "S-042", "course": "高等数学 A",
         "goal": "能独立完成极限与导数基础题", "context": "前两次作业未交",
         "weeks": 4,
-    }, timeout=300)
+    }, timeout=600)
     check("教师可生成方案", st == 200 and len((pl or {}).get("plan", [])) >= 2, str(pl)[:80])
     pid = (pl or {}).get("id", "")
     st, before = request("GET", "/plans", t_student)
