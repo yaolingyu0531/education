@@ -158,6 +158,20 @@ def _llm_json(prompt: str, num: int = 320) -> Optional[str]:
     if not cfg.get("enabled"):
         _LAST_META["mode"] = "disabled"
         return None
+    # 优先使用可选框架 LiteLLM；失败/未安装时继续走下面的原生调用
+    try:
+        from . import llm as llm_fw
+        got = llm_fw.complete(prompt, num=num, json_mode=True)
+        if got:
+            raw = (got.get("text") or "").strip()
+            data = json.loads(raw) if raw.startswith("{") else {}
+            answer = str(data.get("answer", "")).strip()
+            if len(answer) >= 15 and not any(m in answer for m in META_MARKERS):
+                _LAST_META["tokens"] = got.get("tokens", 0)
+                _LAST_META["elapsed_ms"] = got.get("elapsed_ms", 0)
+                return answer
+    except Exception:  # noqa: BLE001
+        pass
     base = cfg["base_url"].rstrip("/")
     t0 = time.time()
     try:
@@ -208,6 +222,16 @@ def _llm(prompt: str, num: int = 260) -> Optional[str]:
     cfg = core.CONFIG.get("llm", {})
     if not cfg.get("enabled"):
         return None
+    # 可选框架优先；失败即回退原生调用
+    try:
+        from . import llm as llm_fw
+        got = llm_fw.complete(prompt, num=max(num, 512))
+        if got:
+            cleaned = _strip_thinking(got.get("text", ""))
+            if cleaned:
+                return cleaned
+    except Exception:  # noqa: BLE001
+        pass
 
     base = cfg["base_url"].rstrip("/")
     payload = {
