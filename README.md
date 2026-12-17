@@ -93,8 +93,8 @@ Agent 工具调用、CSV 导出。详见 [`docs/测试工具使用报告.md`](do
 | [`docs/安全/综合项目安全报告.md`](docs/安全/综合项目安全报告.md) | SBOM、SCA、Scorecard 自评与整改记录 |
 | [`docs/安全/SBOM.json`](docs/安全/SBOM.json) | CycloneDX 1.5 物料清单 |
 | `src/requirements.lock` | 19 个 Python 组件精确版本（Dockerfile 使用） |
-| `.github/workflows/security.yml` | CI：pip-audit + 启动服务 + 76 条回归（待推） |
-| `.github/workflows/codeql.yml` | CodeQL SAST（待推） |
+| `.github/workflows/security.yml` | CI：pip-audit + 启动服务 + 76 条回归（已启用并通过） |
+| `.github/workflows/codeql.yml` | CodeQL SAST（已启用并通过） |
 | `.github/dependabot.yml` | pip / docker / actions 每周检查 |
 
 ## 模型框架（可选 LiteLLM）
