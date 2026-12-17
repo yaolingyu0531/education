@@ -85,6 +85,18 @@ Agent 工具调用、CSV 导出。详见 [`docs/测试工具使用报告.md`](do
 | D8 线上版本落后仓库 | 未修复（需在 WorkBuddy 重新发布） |
 | D9 本地缺 src/README | 不修（仅本地副本差异） |
 
+## 安全
+
+| 文件 | 说明 |
+| --- | --- |
+| [`SECURITY.md`](SECURITY.md) | 漏洞报告渠道、响应时限、范围 |
+| [`docs/安全/综合项目安全报告.md`](docs/安全/综合项目安全报告.md) | SBOM、SCA、Scorecard 自评与整改记录 |
+| [`docs/安全/SBOM.json`](docs/安全/SBOM.json) | CycloneDX 1.5 物料清单 |
+| `src/requirements.lock` | 19 个 Python 组件精确版本（Dockerfile 使用） |
+| `.github/workflows/security.yml` | CI：pip-audit + 启动服务 + 76 条回归（待推） |
+| `.github/workflows/codeql.yml` | CodeQL SAST（待推） |
+| `.github/dependabot.yml` | pip / docker / actions 每周检查 |
+
 ## 已知局限
 
 | 局限 | 影响 | 计划 |
@@ -212,7 +224,7 @@ education/
 | [`docs/评审/项目评审意见_学习支持与辅导协作.md`](docs/评审/项目评审意见_学习支持与辅导协作.md) | 外部评审：本项目 78/100，含实测记录与问题清单 |
 | [`docs/评审/互测报告_童天瑜_f25015439_吴宏远.docx`](docs/评审/互测报告_童天瑜_f25015439_吴宏远.docx) | 互测报告：吴宏远 lens-desk，八方面 16 条用例，90/100（模型路径已复测） |
 | [`docs/评审/自测报告_童天瑜_f25015439.docx`](docs/评审/自测报告_童天瑜_f25015439.docx) | 自测报告：八方面 18 条用例，9 项缺陷（D1–D7 已修复） |
-| [`docs/安全/综合项目安全报告.md`](docs/安全/综合项目安全报告.md) | 综合安全报告：SBOM 列表、SCA 扫描（0 漏洞）、OpenSSF Scorecard 自评 3.3/10 |
+| [`docs/安全/综合项目安全报告.md`](docs/安全/综合项目安全报告.md) | 综合安全报告：SBOM 列表、SCA 扫描（0 漏洞）、Scorecard 自评 3.3/10 → 整改后约 6.2/10 |
 | [`docs/安全/SBOM.json`](docs/安全/SBOM.json) | CycloneDX 1.5 物料清单，19 个 Python 组件 |
 | [`CHANGELOG.md`](CHANGELOG.md) | 按日期的关键变更 |
 | [`docs/双端测试记录.md`](docs/双端测试记录.md) | 老师端/学生端权限与流程实测，含两端差异对照 |
