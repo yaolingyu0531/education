@@ -13,7 +13,8 @@
     "enabled": true,
     "base_url": "http://127.0.0.1:11434",
     "model": "qwen3:4b",
-    "timeout": 120
+    "timeout": 120,
+    "framework": "auto"
   },
   "thresholds": {
     "advice_confidence_min": 0.55,
