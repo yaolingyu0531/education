@@ -2,6 +2,14 @@
 
 按日期倒序，只记影响交付的变更。
 
+## 2026-12-17（接入 LiteLLM 可选框架）
+
+- 新增 `src/app/llm.py`：LiteLLM 适配层（成功返回 text/tokens/elapsed_ms，失败返回 None）。
+- 接入点：`tickets._llm/_llm_json`、`advice._llm_generate`、`agent._call_llm`，统一先走框架、失败回退原生 urllib。
+- 新增可选依赖 `src/requirements-llm.txt`（litellm==1.114.0）；`config.json` 增加 `llm.framework=auto|litellm|urllib`，可用 `LSM_LLM_FRAMEWORK` 环境变量覆盖。
+- 新增 `docs/框架选型说明.md` 第七节：为什么选 LiteLLM、如何开关、如何验证。
+- 验证：LiteLLM 模式下 AI 回答/学习方案正常（mode=llm）；关闭后回退正常；回归 76/76。
+
 ## 2026-12-17（安全整改）
 
 按安全报告的建议落地：
